@@ -6,6 +6,8 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 
+import { FacilitiesPage } from './pages/FacilitiesPage';
+
 /** Page layout with the application bar and the routed content. */
 export function AppLayout() {
   return (
@@ -30,14 +32,8 @@ export function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route
-          index
-          element={
-            <Typography variant="h5" component="h1">
-              Bine ați venit!
-            </Typography>
-          }
-        />
+        <Route index element={<FacilitiesPage />} />
+        <Route path="facilities" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
