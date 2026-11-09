@@ -12,10 +12,12 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
+import { DeleteFacilityDialog } from '../components/DeleteFacilityDialog';
 import { FacilityFormDialog } from '../components/FacilityFormDialog';
 import { FacilityList } from '../components/FacilityList';
 import {
   useCreateFacility,
+  useDeleteFacility,
   useFacilities,
   useUpdateFacility,
 } from '../hooks/useFacilities';
@@ -51,6 +53,11 @@ export function FacilitiesPage() {
     key: 0,
   });
   const activeMutation = formDialog.facility ? updateMutation : createMutation;
+  const deleteMutation = useDeleteFacility();
+  const [facilityToDelete, setFacilityToDelete] = useState<Facility | null>(
+    null,
+  );
+  const [isDeleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const openFormDialog = (facility: Facility | null) => {
     createMutation.reset();
@@ -64,6 +71,24 @@ export function FacilitiesPage() {
 
   const closeFormDialog = () => {
     setFormDialog((current) => ({ ...current, open: false }));
+  };
+
+  const openDeleteDialog = (facility: Facility) => {
+    deleteMutation.reset();
+    setFacilityToDelete(facility);
+    setDeleteDialogOpen(true);
+  };
+
+  const closeDeleteDialog = () => {
+    setDeleteDialogOpen(false);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (facilityToDelete) {
+      deleteMutation.mutate(facilityToDelete.id, {
+        onSuccess: closeDeleteDialog,
+      });
+    }
   };
 
   const handleFormSubmit = (input: FacilityInput) => {
@@ -116,6 +141,7 @@ export function FacilitiesPage() {
       <FacilityList
         facilities={facilitiesQuery.data}
         onEdit={(facility) => openFormDialog(facility)}
+        onDelete={(facility) => openDeleteDialog(facility)}
       />
     );
   };
@@ -169,6 +195,16 @@ export function FacilitiesPage() {
         }
         onClose={closeFormDialog}
         onSubmit={handleFormSubmit}
+      />
+      <DeleteFacilityDialog
+        open={isDeleteDialogOpen}
+        facility={facilityToDelete}
+        isDeleting={deleteMutation.isPending}
+        errorMessage={
+          deleteMutation.isError ? getErrorMessage(deleteMutation.error) : null
+        }
+        onCancel={closeDeleteDialog}
+        onConfirm={handleDeleteConfirm}
       />
     </Stack>
   );
