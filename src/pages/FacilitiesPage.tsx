@@ -15,6 +15,8 @@ import { getErrorMessage } from '../api/httpClient';
 import { DeleteFacilityDialog } from '../components/DeleteFacilityDialog';
 import { FacilityFormDialog } from '../components/FacilityFormDialog';
 import { FacilityList } from '../components/FacilityList';
+import type { Notification } from '../components/NotificationSnackbar';
+import { NotificationSnackbar } from '../components/NotificationSnackbar';
 import {
   useCreateFacility,
   useDeleteFacility,
@@ -58,6 +60,15 @@ export function FacilitiesPage() {
     null,
   );
   const [isDeleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [notification, setNotification] = useState<Notification | null>(null);
+
+  const notify = (severity: Notification['severity'], message: string) => {
+    setNotification({ id: Date.now(), severity, message });
+  };
+
+  const notifyError = (error: unknown) => {
+    notify('error', getErrorMessage(error));
+  };
 
   const openFormDialog = (facility: Facility | null) => {
     createMutation.reset();
@@ -86,17 +97,44 @@ export function FacilitiesPage() {
   const handleDeleteConfirm = () => {
     if (facilityToDelete) {
       deleteMutation.mutate(facilityToDelete.id, {
-        onSuccess: closeDeleteDialog,
+        onSuccess: () => {
+          closeDeleteDialog();
+          notify(
+            'success',
+            `Facilitatea „${facilityToDelete.name}” a fost ștearsă.`,
+          );
+        },
+        onError: (error) => {
+          closeDeleteDialog();
+          notifyError(error);
+        },
       });
     }
   };
 
   const handleFormSubmit = (input: FacilityInput) => {
-    const options = { onSuccess: closeFormDialog };
     if (formDialog.facility) {
-      updateMutation.mutate({ id: formDialog.facility.id, input }, options);
+      updateMutation.mutate(
+        { id: formDialog.facility.id, input },
+        {
+          onSuccess: (facility) => {
+            closeFormDialog();
+            notify(
+              'success',
+              `Facilitatea „${facility.name}” a fost actualizată.`,
+            );
+          },
+          onError: notifyError,
+        },
+      );
     } else {
-      createMutation.mutate(input, options);
+      createMutation.mutate(input, {
+        onSuccess: (facility) => {
+          closeFormDialog();
+          notify('success', `Facilitatea „${facility.name}” a fost adăugată.`);
+        },
+        onError: notifyError,
+      });
     }
   };
 
@@ -190,9 +228,6 @@ export function FacilitiesPage() {
         open={formDialog.open}
         facility={formDialog.facility}
         isSubmitting={activeMutation.isPending}
-        submitError={
-          activeMutation.isError ? getErrorMessage(activeMutation.error) : null
-        }
         onClose={closeFormDialog}
         onSubmit={handleFormSubmit}
       />
@@ -200,11 +235,12 @@ export function FacilitiesPage() {
         open={isDeleteDialogOpen}
         facility={facilityToDelete}
         isDeleting={deleteMutation.isPending}
-        errorMessage={
-          deleteMutation.isError ? getErrorMessage(deleteMutation.error) : null
-        }
         onCancel={closeDeleteDialog}
         onConfirm={handleDeleteConfirm}
+      />
+      <NotificationSnackbar
+        notification={notification}
+        onClose={() => setNotification(null)}
       />
     </Stack>
   );

@@ -1,4 +1,3 @@
-import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -13,7 +12,6 @@ export interface DeleteFacilityDialogProps {
   open: boolean;
   facility: Facility | null;
   isDeleting: boolean;
-  errorMessage?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -28,7 +26,6 @@ export function DeleteFacilityDialog({
   open,
   facility,
   isDeleting,
-  errorMessage,
   onCancel,
   onConfirm,
 }: DeleteFacilityDialogProps) {
@@ -42,11 +39,6 @@ export function DeleteFacilityDialog({
     >
       <DialogTitle id="delete-facility-title">Ștergere facilitate</DialogTitle>
       <DialogContent>
-        {errorMessage && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {errorMessage}
-          </Alert>
-        )}
         <DialogContentText>
           Sigur doriți să ștergeți facilitatea <strong>{facility?.name}</strong>
           ? Operația nu poate fi anulată.

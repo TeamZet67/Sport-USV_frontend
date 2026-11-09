@@ -1,4 +1,3 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -31,7 +30,6 @@ export interface FacilityFormDialogProps {
   /** Facility to edit; when missing the dialog creates a new facility. */
   facility?: Facility | null;
   isSubmitting: boolean;
-  submitError?: string | null;
   onClose: () => void;
   onSubmit: (input: FacilityInput) => void;
 }
@@ -118,7 +116,6 @@ export function FacilityFormDialog({
   open,
   facility,
   isSubmitting,
-  submitError,
   onClose,
   onSubmit,
 }: FacilityFormDialogProps) {
@@ -166,7 +163,6 @@ export function FacilityFormDialog({
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
-            {submitError && <Alert severity="error">{submitError}</Alert>}
             <TextField
               label="Nume"
               required
