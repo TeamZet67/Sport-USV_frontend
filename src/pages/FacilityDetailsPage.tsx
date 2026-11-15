@@ -1,4 +1,5 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -14,12 +15,14 @@ import { getErrorMessage } from '../api/httpClient';
 import { BookingSummaryDialog } from '../components/BookingSummaryDialog';
 import type { Notification } from '../components/NotificationSnackbar';
 import { NotificationSnackbar } from '../components/NotificationSnackbar';
+import { ScheduleFormDialog } from '../components/ScheduleFormDialog';
 import { SlotPicker } from '../components/SlotPicker';
+import { useAuth } from '../hooks/useAuth';
 import { useCreateBooking } from '../hooks/useBookings';
 import { useFacility } from '../hooks/useFacilities';
-import { useSchedules } from '../hooks/useSchedules';
+import { useReplaceSchedules, useSchedules } from '../hooks/useSchedules';
 import { FACILITY_TYPE_LABELS } from '../types/facility';
-import type { TimeSlot } from '../types/schedule';
+import type { ScheduleInput, TimeSlot } from '../types/schedule';
 import { DAY_LABELS } from '../types/schedule';
 import { toIsoDate } from '../utils/date';
 
@@ -39,6 +42,36 @@ export function FacilityDetailsPage() {
   const [summaryKey, setSummaryKey] = useState(0);
   const createMutation = useCreateBooking();
   const [notification, setNotification] = useState<Notification | null>(null);
+  const { isAdmin } = useAuth();
+  const scheduleMutation = useReplaceSchedules(facilityId);
+  const [scheduleDialog, setScheduleDialog] = useState({
+    open: false,
+    key: 0,
+  });
+
+  const closeScheduleDialog = () => {
+    setScheduleDialog((current) => ({ ...current, open: false }));
+  };
+
+  const handleScheduleSubmit = (items: ScheduleInput[]) => {
+    scheduleMutation.mutate(items, {
+      onSuccess: () => {
+        closeScheduleDialog();
+        setNotification({
+          id: Date.now(),
+          severity: 'success',
+          message: 'Programul a fost actualizat.',
+        });
+      },
+      onError: (error) => {
+        setNotification({
+          id: Date.now(),
+          severity: 'error',
+          message: getErrorMessage(error),
+        });
+      },
+    });
+  };
 
   const handleDateChange = (value: string) => {
     setDate(value);
@@ -130,9 +163,32 @@ export function FacilityDetailsPage() {
       </Paper>
 
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-        <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
-          Program
-        </Typography>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            mb: 1,
+          }}
+        >
+          <Typography variant="h6" component="h2">
+            Program
+          </Typography>
+          {isAdmin && schedulesQuery.isSuccess && (
+            <Button
+              startIcon={<EditOutlinedIcon />}
+              onClick={() => {
+                scheduleMutation.reset();
+                setScheduleDialog((current) => ({
+                  open: true,
+                  key: current.key + 1,
+                }));
+              }}
+            >
+              Editează programul
+            </Button>
+          )}
+        </Stack>
         {schedulesQuery.isSuccess && schedulesQuery.data.length === 0 && (
           <Typography color="text.secondary">
             Programul nu a fost stabilit.
@@ -173,6 +229,14 @@ export function FacilityDetailsPage() {
         isSubmitting={createMutation.isPending}
         onCancel={() => setSelectedSlot(null)}
         onConfirm={handleConfirm}
+      />
+      <ScheduleFormDialog
+        key={scheduleDialog.key}
+        open={scheduleDialog.open}
+        schedules={schedulesQuery.data ?? []}
+        isSubmitting={scheduleMutation.isPending}
+        onClose={closeScheduleDialog}
+        onSubmit={handleScheduleSubmit}
       />
       <NotificationSnackbar
         notification={notification}
