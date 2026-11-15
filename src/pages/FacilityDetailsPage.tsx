@@ -221,7 +221,7 @@ export function FacilityDetailsPage() {
         </Paper>
       )}
       <BookingSummaryDialog
-        key={summaryKey}
+        key={`summary-${summaryKey}`}
         open={selectedSlot !== null}
         facilityName={facility.name}
         date={date}
@@ -231,7 +231,7 @@ export function FacilityDetailsPage() {
         onConfirm={handleConfirm}
       />
       <ScheduleFormDialog
-        key={scheduleDialog.key}
+        key={`schedule-${scheduleDialog.key}`}
         open={scheduleDialog.open}
         schedules={schedulesQuery.data ?? []}
         isSubmitting={scheduleMutation.isPending}

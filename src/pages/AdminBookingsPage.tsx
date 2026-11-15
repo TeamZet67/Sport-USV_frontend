@@ -257,7 +257,7 @@ export function AdminBookingsPage() {
       </Stack>
       {renderContent()}
       <RejectBookingDialog
-        key={rejectKey}
+        key={`reject-${rejectKey}`}
         open={bookingToReject !== null}
         isSubmitting={reviewMutation.isPending}
         onCancel={() => setBookingToReject(null)}
@@ -272,7 +272,7 @@ export function AdminBookingsPage() {
         }}
       />
       <EditBookingDialog
-        key={editKey}
+        key={`edit-${editKey}`}
         booking={bookingToEdit}
         isSubmitting={updateMutation.isPending}
         onCancel={() => setBookingToEdit(null)}
