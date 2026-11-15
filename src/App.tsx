@@ -10,9 +10,10 @@ import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 
 import { homePathFor } from './auth/authContext';
 import { AuthGuard } from './components/AuthGuard';
-import { AdminBookingsPage } from './pages/AdminBookingsPage';
+import { NotificationsMenu } from './components/NotificationsMenu';
 import { UserMenu } from './components/UserMenu';
 import { useAuth } from './hooks/useAuth';
+import { AdminBookingsPage } from './pages/AdminBookingsPage';
 import { FacilitiesPage } from './pages/FacilitiesPage';
 import { FacilityDetailsPage } from './pages/FacilityDetailsPage';
 import { LoginPage } from './pages/LoginPage';
@@ -40,7 +41,11 @@ export function AppLayout() {
           >
             Sport Management USV
           </Typography>
-          <Stack direction="row" spacing={0.5} sx={{ flexGrow: 1 }}>
+          <Stack
+            direction="row"
+            spacing={0.5}
+            sx={{ flexGrow: 1, overflowX: 'auto', whiteSpace: 'nowrap' }}
+          >
             <Button component={NavLink} to="/facilities" end sx={navButtonSx}>
               Facilități
             </Button>
@@ -64,6 +69,7 @@ export function AppLayout() {
               </Button>
             )}
           </Stack>
+          <NotificationsMenu />
           <UserMenu />
         </Toolbar>
       </AppBar>
