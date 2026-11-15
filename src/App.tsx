@@ -13,6 +13,7 @@ import { AuthGuard } from './components/AuthGuard';
 import { UserMenu } from './components/UserMenu';
 import { useAuth } from './hooks/useAuth';
 import { FacilitiesPage } from './pages/FacilitiesPage';
+import { FacilityDetailsPage } from './pages/FacilityDetailsPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 
@@ -79,6 +80,10 @@ export function App() {
           <Route
             path="facilities"
             element={<FacilitiesPage canManage={false} />}
+          />
+          <Route
+            path="facilities/:facilityId"
+            element={<FacilityDetailsPage />}
           />
           <Route path="admin" element={<AuthGuard role="ADMIN" />}>
             <Route index element={<Navigate to="facilities" replace />} />

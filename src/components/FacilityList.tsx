@@ -1,5 +1,6 @@
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardActions from '@mui/material/CardActions';
@@ -25,6 +26,8 @@ import { FACILITY_TYPE_LABELS } from '../types/facility';
 /** Props of {@link FacilityList}. */
 export interface FacilityListProps {
   facilities: Facility[];
+  /** Opens the schedule and availability of a facility. */
+  onOpen?: (facility: Facility) => void;
   onEdit?: (facility: Facility) => void;
   onDelete?: (facility: Facility) => void;
 }
@@ -44,12 +47,29 @@ const StatusChip = ({ isActive }: StatusChipProps) => (
 
 interface RowActionsProps {
   facility: Facility;
+  onOpen?: (facility: Facility) => void;
   onEdit?: (facility: Facility) => void;
   onDelete?: (facility: Facility) => void;
 }
 
-const RowActions = ({ facility, onEdit, onDelete }: RowActionsProps) => (
+const RowActions = ({
+  facility,
+  onOpen,
+  onEdit,
+  onDelete,
+}: RowActionsProps) => (
   <>
+    {onOpen && (
+      <Tooltip title="Program și rezervare">
+        <IconButton
+          aria-label={`Program și rezervare ${facility.name}`}
+          color="primary"
+          onClick={() => onOpen(facility)}
+        >
+          <EventAvailableOutlinedIcon />
+        </IconButton>
+      </Tooltip>
+    )}
     {onEdit && (
       <Tooltip title="Editează">
         <IconButton
@@ -84,12 +104,13 @@ const formatLocation = (location: string | null): string => location || '—';
  */
 export function FacilityList({
   facilities,
+  onOpen,
   onEdit,
   onDelete,
 }: FacilityListProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const hasActions = Boolean(onEdit || onDelete);
+  const hasActions = Boolean(onOpen || onEdit || onDelete);
 
   if (isMobile) {
     return (
@@ -120,6 +141,7 @@ export function FacilityList({
               <CardActions sx={{ justifyContent: 'flex-end' }}>
                 <RowActions
                   facility={facility}
+                  onOpen={onOpen}
                   onEdit={onEdit}
                   onDelete={onDelete}
                 />
@@ -172,6 +194,7 @@ export function FacilityList({
                   <Box sx={{ whiteSpace: 'nowrap' }}>
                     <RowActions
                       facility={facility}
+                      onOpen={onOpen}
                       onEdit={onEdit}
                       onDelete={onDelete}
                     />

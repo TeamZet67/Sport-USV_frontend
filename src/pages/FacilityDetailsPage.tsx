@@ -1,0 +1,124 @@
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+
+import { getErrorMessage } from '../api/httpClient';
+import { SlotPicker } from '../components/SlotPicker';
+import { useFacility } from '../hooks/useFacilities';
+import { useSchedules } from '../hooks/useSchedules';
+import { FACILITY_TYPE_LABELS } from '../types/facility';
+import type { TimeSlot } from '../types/schedule';
+import { DAY_LABELS } from '../types/schedule';
+import { toIsoDate } from '../utils/date';
+
+/**
+ * Facility details: description, weekly schedule and the availability
+ * calendar for choosing a slot.
+ *
+ * @return The rendered page.
+ */
+export function FacilityDetailsPage() {
+  const facilityId = Number(useParams().facilityId);
+  const navigate = useNavigate();
+  const facilityQuery = useFacility(facilityId);
+  const schedulesQuery = useSchedules(facilityId);
+  const [date, setDate] = useState(toIsoDate());
+  const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
+
+  const handleDateChange = (value: string) => {
+    setDate(value);
+    setSelectedSlot(null);
+  };
+
+  if (facilityQuery.isPending) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+        <CircularProgress aria-label="Se încarcă facilitatea" />
+      </Box>
+    );
+  }
+  if (facilityQuery.isError) {
+    return (
+      <Alert severity="error">{getErrorMessage(facilityQuery.error)}</Alert>
+    );
+  }
+
+  const facility = facilityQuery.data;
+
+  return (
+    <Stack spacing={3}>
+      <Box>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
+          Înapoi
+        </Button>
+      </Box>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ justifyContent: 'space-between', alignItems: 'start' }}
+        >
+          <Typography variant="h5" component="h1">
+            {facility.name}
+          </Typography>
+          {!facility.isActive && <Chip label="Inactiv" variant="outlined" />}
+        </Stack>
+        <Typography color="text.secondary">
+          {FACILITY_TYPE_LABELS[facility.type]}
+          {facility.location && ` · ${facility.location}`}
+        </Typography>
+        {facility.description && (
+          <Typography sx={{ mt: 1 }}>{facility.description}</Typography>
+        )}
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          Capacitate: {facility.capacity} · Durată slot:{' '}
+          {facility.slotDurationMinutes} min
+        </Typography>
+      </Paper>
+
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
+          Program
+        </Typography>
+        {schedulesQuery.isSuccess && schedulesQuery.data.length === 0 && (
+          <Typography color="text.secondary">
+            Programul nu a fost stabilit.
+          </Typography>
+        )}
+        <Stack spacing={0.5}>
+          {schedulesQuery.data?.map((schedule) => (
+            <Typography key={schedule.id} variant="body2">
+              <Box component="span" sx={{ display: 'inline-block', width: 90 }}>
+                {DAY_LABELS[schedule.dayOfWeek]}
+              </Box>
+              {schedule.openTime}–{schedule.closeTime}
+            </Typography>
+          ))}
+        </Stack>
+      </Paper>
+
+      {facility.isActive && (
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+          <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
+            Disponibilitate
+          </Typography>
+          <SlotPicker
+            facilityId={facility.id}
+            date={date}
+            onDateChange={handleDateChange}
+            selectedStart={selectedSlot?.startTime}
+            onSelect={setSelectedSlot}
+          />
+        </Paper>
+      )}
+    </Stack>
+  );
+}
