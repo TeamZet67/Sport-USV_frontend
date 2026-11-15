@@ -15,6 +15,7 @@ import { useAuth } from './hooks/useAuth';
 import { FacilitiesPage } from './pages/FacilitiesPage';
 import { FacilityDetailsPage } from './pages/FacilityDetailsPage';
 import { LoginPage } from './pages/LoginPage';
+import { MyBookingsPage } from './pages/MyBookingsPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 const navButtonSx = {
@@ -42,6 +43,11 @@ export function AppLayout() {
             <Button component={NavLink} to="/facilities" end sx={navButtonSx}>
               Facilități
             </Button>
+            {!isAdmin && (
+              <Button component={NavLink} to="/bookings" sx={navButtonSx}>
+                Rezervările mele
+              </Button>
+            )}
             {isAdmin && (
               <Button
                 component={NavLink}
@@ -85,6 +91,7 @@ export function App() {
             path="facilities/:facilityId"
             element={<FacilityDetailsPage />}
           />
+          <Route path="bookings" element={<MyBookingsPage />} />
           <Route path="admin" element={<AuthGuard role="ADMIN" />}>
             <Route index element={<Navigate to="facilities" replace />} />
             <Route path="facilities" element={<FacilitiesPage canManage />} />
