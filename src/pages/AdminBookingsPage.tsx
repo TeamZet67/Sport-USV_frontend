@@ -18,14 +18,20 @@ import { useSearchParams } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
 import { BookingStatusChip } from '../components/BookingStatusChip';
+import { EditBookingDialog } from '../components/EditBookingDialog';
 import type { Notification } from '../components/NotificationSnackbar';
 import { NotificationSnackbar } from '../components/NotificationSnackbar';
 import { RejectBookingDialog } from '../components/RejectBookingDialog';
-import { useBookings, useReviewBooking } from '../hooks/useBookings';
+import {
+  useBookings,
+  useReviewBooking,
+  useUpdateBooking,
+} from '../hooks/useBookings';
 import type {
   Booking,
   BookingStatus,
   BookingStatusUpdate,
+  BookingUpdate,
 } from '../types/booking';
 import { BOOKING_STATUS_LABELS, BOOKING_STATUSES } from '../types/booking';
 import { formatDate, formatInterval } from '../utils/date';
@@ -42,7 +48,7 @@ const parseStatus = (value: string | null): BookingStatus | undefined => {
 
 /**
  * Administrator dashboard for booking requests: filter by status, accept
- * or reject pending requests.
+ * or reject pending requests and move active bookings.
  *
  * @return The rendered page.
  */
@@ -53,6 +59,9 @@ export function AdminBookingsPage() {
   const reviewMutation = useReviewBooking();
   const [bookingToReject, setBookingToReject] = useState<Booking | null>(null);
   const [rejectKey, setRejectKey] = useState(0);
+  const updateMutation = useUpdateBooking();
+  const [bookingToEdit, setBookingToEdit] = useState<Booking | null>(null);
+  const [editKey, setEditKey] = useState(0);
   const [notification, setNotification] = useState<Notification | null>(null);
 
   const notify = (severity: Notification['severity'], message: string) => {
@@ -83,36 +92,69 @@ export function AdminBookingsPage() {
     setRejectKey((key) => key + 1);
   };
 
+  const handleEditSubmit = (input: BookingUpdate) => {
+    if (!bookingToEdit) {
+      return;
+    }
+    updateMutation.mutate(
+      { id: bookingToEdit.id, input },
+      {
+        onSuccess: () =>
+          notify(
+            'success',
+            'Rezervarea a fost modificată, iar studentul a fost notificat.',
+          ),
+        onError: (error) => notify('error', getErrorMessage(error)),
+        onSettled: () => setBookingToEdit(null),
+      },
+    );
+  };
+
   const renderActions = (booking: Booking) => {
-    if (booking.status !== 'PENDING') {
+    const isActive =
+      booking.status === 'PENDING' || booking.status === 'ACCEPTED';
+    if (!isActive) {
       return null;
     }
     return (
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
         <Button
           size="small"
-          variant="contained"
-          color="success"
-          disabled={reviewMutation.isPending}
-          onClick={() =>
-            review(
-              booking,
-              { status: 'ACCEPTED' },
-              `Cererea lui ${booking.studentName} a fost acceptată.`,
-            )
-          }
+          onClick={() => {
+            setBookingToEdit(booking);
+            setEditKey((key) => key + 1);
+          }}
         >
-          Acceptă
+          Modifică
         </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          color="error"
-          disabled={reviewMutation.isPending}
-          onClick={() => openRejectDialog(booking)}
-        >
-          Respinge
-        </Button>
+        {booking.status === 'PENDING' && (
+          <>
+            <Button
+              size="small"
+              variant="contained"
+              color="success"
+              disabled={reviewMutation.isPending}
+              onClick={() =>
+                review(
+                  booking,
+                  { status: 'ACCEPTED' },
+                  `Cererea lui ${booking.studentName} a fost acceptată.`,
+                )
+              }
+            >
+              Acceptă
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              disabled={reviewMutation.isPending}
+              onClick={() => openRejectDialog(booking)}
+            >
+              Respinge
+            </Button>
+          </>
+        )}
       </Stack>
     );
   };
@@ -228,6 +270,13 @@ export function AdminBookingsPage() {
             );
           }
         }}
+      />
+      <EditBookingDialog
+        key={editKey}
+        booking={bookingToEdit}
+        isSubmitting={updateMutation.isPending}
+        onCancel={() => setBookingToEdit(null)}
+        onSubmit={handleEditSubmit}
       />
       <NotificationSnackbar
         notification={notification}
