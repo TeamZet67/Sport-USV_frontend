@@ -10,6 +10,7 @@ import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 
 import { homePathFor } from './auth/authContext';
 import { AuthGuard } from './components/AuthGuard';
+import { AdminBookingsPage } from './pages/AdminBookingsPage';
 import { UserMenu } from './components/UserMenu';
 import { useAuth } from './hooks/useAuth';
 import { FacilitiesPage } from './pages/FacilitiesPage';
@@ -57,6 +58,11 @@ export function AppLayout() {
                 Administrare
               </Button>
             )}
+            {isAdmin && (
+              <Button component={NavLink} to="/admin/bookings" sx={navButtonSx}>
+                Cereri
+              </Button>
+            )}
           </Stack>
           <UserMenu />
         </Toolbar>
@@ -95,6 +101,7 @@ export function App() {
           <Route path="admin" element={<AuthGuard role="ADMIN" />}>
             <Route index element={<Navigate to="facilities" replace />} />
             <Route path="facilities" element={<FacilitiesPage canManage />} />
+            <Route path="bookings" element={<AdminBookingsPage />} />
           </Route>
           <Route path="*" element={<HomeRedirect />} />
         </Route>
