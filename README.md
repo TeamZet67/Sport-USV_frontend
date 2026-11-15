@@ -27,12 +27,35 @@ Variabila `VITE_API_BASE_URL` din `.env` indică adresa API-ului (implicit
 
 ## Autentificare și rute
 
-| Rută                | Acces        | Conținut                                                |
-| ------------------- | ------------ | ------------------------------------------------------- |
-| `/login`            | public       | autentificare cu email și parolă                        |
-| `/register`         | public       | creare cont (doar email `@usv.ro` / `@student.usv.ro`)  |
-| `/facilities`       | autentificat | catalogul facilităților (doar citire)                   |
-| `/admin/facilities` | doar `ADMIN` | gestionarea facilităților (adăugare, editare, ștergere) |
+| Rută                | Acces        | Conținut                                                 |
+| ------------------- | ------------ | -------------------------------------------------------- |
+| `/login`            | public       | autentificare cu email și parolă                         |
+| `/register`         | public       | creare cont (doar email `@usv.ro` / `@student.usv.ro`)   |
+| `/facilities`       | autentificat | catalogul facilităților (doar citire)                    |
+| `/admin/facilities` | doar `ADMIN` | gestionarea facilităților (adăugare, editare, ștergere)  |
+| `/facilities/:id`   | autentificat | detalii, program și calendarul cu intervale libere       |
+| `/bookings`         | autentificat | „Rezervările mele”: status, motivul respingerii, anulare |
+| `/admin/bookings`   | doar `ADMIN` | cereri de rezervare: acceptare, respingere, modificare   |
+
+## Funcționalități MVP
+
+- **Calendar:** pe pagina facilității se alege ziua, iar intervalele apar
+  verde (liber) sau gri (ocupat / trecut). Dacă ziua nu are locuri, se
+  afișează „Nu există intervale libere” și butoane cu următoarele zile
+  libere.
+- **Rezervare:** la alegerea unui interval apare sumarul (facilitate, dată,
+  interval, observații); cererea se trimite cu statusul „În așteptare”.
+  Dacă intervalul a fost ocupat între timp, se afișează mesajul din
+  backend și intervalele se reîncarcă.
+- **Rezervările mele:** lista cu badge de status; rezervările viitoare în
+  așteptare sau acceptate se pot anula după confirmare.
+- **Administrator:** dashboard cu filtrare după status (implicit „În
+  așteptare”), butoane „Acceptă” / „Respinge” (motiv obligatoriu) și
+  „Modifică” pentru mutarea rezervării în alt interval liber. Programul
+  săptămânal se editează din pagina facilității („Editează programul”).
+- **Notificări:** iconița din bara de sus arată numărul de notificări
+  necitite (reîmprospătare la 30 de secunde); la click notificarea este
+  marcată ca citită.
 
 Token-ul JWT primit la login este păstrat în `localStorage` și trimis la
 fiecare cerere în antetul `Authorization: Bearer`. Rutele protejate folosesc
