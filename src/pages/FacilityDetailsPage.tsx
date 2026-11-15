@@ -11,7 +11,11 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
+import { BookingSummaryDialog } from '../components/BookingSummaryDialog';
+import type { Notification } from '../components/NotificationSnackbar';
+import { NotificationSnackbar } from '../components/NotificationSnackbar';
 import { SlotPicker } from '../components/SlotPicker';
+import { useCreateBooking } from '../hooks/useBookings';
 import { useFacility } from '../hooks/useFacilities';
 import { useSchedules } from '../hooks/useSchedules';
 import { FACILITY_TYPE_LABELS } from '../types/facility';
@@ -32,10 +36,51 @@ export function FacilityDetailsPage() {
   const schedulesQuery = useSchedules(facilityId);
   const [date, setDate] = useState(toIsoDate());
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
+  const [summaryKey, setSummaryKey] = useState(0);
+  const createMutation = useCreateBooking();
+  const [notification, setNotification] = useState<Notification | null>(null);
 
   const handleDateChange = (value: string) => {
     setDate(value);
     setSelectedSlot(null);
+  };
+
+  const handleSelect = (slot: TimeSlot) => {
+    createMutation.reset();
+    setSelectedSlot(slot);
+    setSummaryKey((key) => key + 1);
+  };
+
+  const handleConfirm = (notes: string) => {
+    if (!selectedSlot) {
+      return;
+    }
+    createMutation.mutate(
+      {
+        facilityId,
+        bookingDate: date,
+        startTime: selectedSlot.startTime,
+        endTime: selectedSlot.endTime,
+        notes: notes || null,
+      },
+      {
+        onSuccess: () => {
+          setNotification({
+            id: Date.now(),
+            severity: 'success',
+            message: 'Cererea a fost trimisă. O găsiți în „Rezervările mele”.',
+          });
+        },
+        onError: (error) => {
+          setNotification({
+            id: Date.now(),
+            severity: 'error',
+            message: getErrorMessage(error),
+          });
+        },
+        onSettled: () => setSelectedSlot(null),
+      },
+    );
   };
 
   if (facilityQuery.isPending) {
@@ -115,10 +160,24 @@ export function FacilityDetailsPage() {
             date={date}
             onDateChange={handleDateChange}
             selectedStart={selectedSlot?.startTime}
-            onSelect={setSelectedSlot}
+            onSelect={handleSelect}
           />
         </Paper>
       )}
+      <BookingSummaryDialog
+        key={summaryKey}
+        open={selectedSlot !== null}
+        facilityName={facility.name}
+        date={date}
+        slot={selectedSlot}
+        isSubmitting={createMutation.isPending}
+        onCancel={() => setSelectedSlot(null)}
+        onConfirm={handleConfirm}
+      />
+      <NotificationSnackbar
+        notification={notification}
+        onClose={() => setNotification(null)}
+      />
     </Stack>
   );
 }
