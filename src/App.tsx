@@ -19,12 +19,11 @@ import { NotificationsMenu } from './components/NotificationsMenu';
 import { UserMenu } from './components/UserMenu';
 import { useAuth } from './hooks/useAuth';
 import { AdminBookingsPage } from './pages/AdminBookingsPage';
+import { AuthPage } from './pages/AuthPage';
 import { FacilitiesPage } from './pages/FacilitiesPage';
 import { FacilityDetailsPage } from './pages/FacilityDetailsPage';
 import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
-import { RegisterPage } from './pages/RegisterPage';
 import { COLORS, HEADING_FONT } from './theme';
 
 const navButtonSx = {
@@ -167,8 +166,11 @@ function HomeRedirect() {
 export function App() {
   return (
     <Routes>
-      <Route path="login" element={<LoginPage />} />
-      <Route path="register" element={<RegisterPage />} />
+      {/* One element for both paths, so toggling keeps it mounted. */}
+      <Route element={<AuthPage />}>
+        <Route path="login" />
+        <Route path="register" />
+      </Route>
       <Route element={<AuthGuard />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomeRedirect />} />

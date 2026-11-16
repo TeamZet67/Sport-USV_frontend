@@ -36,28 +36,34 @@ export const FACILITY_TYPE_COLORS: Readonly<Record<FacilityType, string>> = {
 export const SCROLLBAR_SIZE = 10;
 
 /**
- * `sx` for a slim scrollbar: a rounded slate thumb on a transparent track,
- * darker on hover (WebKit/Blink and Firefox).
+ * Global scrollbar style: a slim rounded slate thumb on a transparent track,
+ * darker on hover. Applied to every scrolling element (page, menus, dialogs,
+ * tables, inner scroll areas) through `CssBaseline`.
  */
-export const scrollbarSx = {
+const SCROLLBAR_STYLES = {
   // Chrome ignores the ::-webkit-scrollbar rules when these standard
   // properties are set, so only browsers without them (Firefox) get these.
   '@supports not selector(::-webkit-scrollbar)': {
-    scrollbarWidth: 'thin',
-    scrollbarColor: `${COLORS.inputBorder} transparent`,
+    '*': {
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${COLORS.inputBorder} transparent`,
+    },
   },
-  '&::-webkit-scrollbar': {
+  '*::-webkit-scrollbar': {
     width: SCROLLBAR_SIZE,
     height: SCROLLBAR_SIZE,
   },
-  '&::-webkit-scrollbar-track': { background: 'transparent' },
-  '&::-webkit-scrollbar-thumb': {
+  '*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner': {
+    background: 'transparent',
+  },
+  '*::-webkit-scrollbar-thumb': {
     backgroundColor: COLORS.inputBorder,
     borderRadius: SCROLLBAR_SIZE,
     border: '3px solid transparent',
     backgroundClip: 'content-box',
   },
-  '&::-webkit-scrollbar-thumb:hover': { backgroundColor: '#94A3B8' },
+  '*::-webkit-scrollbar-thumb:hover': { backgroundColor: '#94A3B8' },
+  '*::-webkit-scrollbar-thumb:active': { backgroundColor: '#64748B' },
 } as const;
 
 /** Font stack for headings and the brand name. */
@@ -94,6 +100,9 @@ export const theme = createTheme({
     button: { fontWeight: 600 },
   },
   components: {
+    MuiCssBaseline: {
+      styleOverrides: SCROLLBAR_STYLES,
+    },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: { root: { textTransform: 'none' } },

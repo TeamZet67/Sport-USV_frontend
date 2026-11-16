@@ -13,20 +13,14 @@ import Typography from '@mui/material/Typography';
 import { useMutation } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { Location } from 'react-router-dom';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
-import { getErrorMessage } from '../api/httpClient';
-import { homePathFor } from '../auth/authContext';
-import { AuthLayout } from '../components/auth/AuthLayout';
-import {
-  FormField,
-  formInputSx,
-  UsvEmailNote,
-} from '../components/auth/FormField';
-import { PasswordField } from '../components/PasswordField';
-import { useAuth } from '../hooks/useAuth';
-import type { LoginRequest } from '../types/auth';
+import { getErrorMessage } from '../../api/httpClient';
+import type { AuthRedirectState } from '../../auth/authContext';
+import { useAuth } from '../../hooks/useAuth';
+import type { LoginRequest } from '../../types/auth';
+import { PasswordField } from '../PasswordField';
+import { FormField, formInputSx, UsvEmailNote } from './FormField';
 
 /** Contact shown while the API has no password reset. */
 const SUPPORT_EMAIL = 'admin.sport@usv.ro';
@@ -37,11 +31,6 @@ const ADMIN_HOME = '/admin/bookings';
 interface LoginErrors {
   email?: string;
   password?: string;
-}
-
-/** Router state set by `AuthGuard` when it redirects to the login page. */
-interface RedirectState {
-  from?: Pick<Location, 'pathname' | 'search'>;
 }
 
 const validate = ({ email, password }: LoginRequest): LoginErrors => {
@@ -64,12 +53,13 @@ const inlineLinkSx = {
 } as const;
 
 /**
- * Login page: issues a JWT and returns the user to the page they wanted.
+ * Login form: issues a JWT. The auth page then returns the user to the
+ * page they wanted.
  *
- * @return The rendered page.
+ * @return The rendered form.
  */
-export function LoginPage() {
-  const { user, login, logoutReason } = useAuth();
+export function LoginForm() {
+  const { login, logoutReason } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [values, setValues] = useState<LoginRequest>({
@@ -81,7 +71,7 @@ export function LoginPage() {
   const loginMutation = useMutation({ mutationFn: login });
   const emailRef = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  const redirectState = location.state as RedirectState | null;
+  const redirectState = location.state as AuthRedirectState | null;
   const isAdminEntry = redirectState?.from?.pathname === ADMIN_HOME;
 
   useEffect(() => {
@@ -89,12 +79,6 @@ export function LoginPage() {
       errorRef.current?.focus();
     }
   }, [loginMutation.isError]);
-
-  if (user) {
-    const from = redirectState?.from;
-    const target = from ? `${from.pathname}${from.search}` : null;
-    return <Navigate to={target ?? homePathFor(user.role)} replace />;
-  }
 
   const setField = (field: keyof LoginRequest, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -122,10 +106,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout
-      title="Bine ai revenit!"
-      subtitle="Intră în cont ca să rezervi o facilitate."
-    >
+    <>
       <Box component="form" noValidate onSubmit={handleSubmit}>
         <Stack spacing={2.5}>
           {loginMutation.isError ? (
@@ -145,7 +126,6 @@ export function LoginPage() {
               inputRef={emailRef}
               type="email"
               autoComplete="username"
-              autoFocus
               required
               fullWidth
               placeholder="prenume.nume@student.usv.ro"
@@ -233,6 +213,6 @@ export function LoginPage() {
           <Button onClick={() => setResetDialogOpen(false)}>Am înțeles</Button>
         </DialogActions>
       </Dialog>
-    </AuthLayout>
+    </>
   );
 }
