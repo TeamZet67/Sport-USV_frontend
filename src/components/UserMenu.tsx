@@ -1,8 +1,9 @@
 import LogoutIcon from '@mui/icons-material/Logout';
 import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
-import IconButton from '@mui/material/IconButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -12,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 
 import { useAuth } from '../hooks/useAuth';
+import { COLORS } from '../theme';
 import type { UserRole } from '../types/auth';
 
 const ROLE_LABELS: Readonly<Record<UserRole, string>> = {
@@ -38,25 +40,39 @@ export function UserMenu() {
   return (
     <>
       <Tooltip title="Contul meu">
-        <IconButton
+        <ButtonBase
           onClick={(event) => setAnchor(event.currentTarget)}
           aria-label="Contul meu"
           aria-haspopup="menu"
           aria-expanded={anchor ? 'true' : undefined}
-          sx={{ p: 0.5 }}
+          sx={{ gap: 1.25, borderRadius: '24px', pr: { md: 1 } }}
         >
           <Avatar
             sx={{
-              width: 34,
-              height: 34,
-              fontSize: 15,
-              bgcolor: 'primary.contrastText',
+              width: 40,
+              height: 40,
+              fontSize: 14,
+              fontWeight: 700,
+              bgcolor: COLORS.primaryLight,
               color: 'primary.main',
             }}
           >
             {initials.toUpperCase()}
           </Avatar>
-        </IconButton>
+          <Box
+            sx={{
+              display: { xs: 'none', md: 'block' },
+              textAlign: 'left',
+              fontSize: 13,
+              lineHeight: 'normal',
+            }}
+          >
+            <Box sx={{ fontWeight: 700, color: 'text.primary' }}>
+              {user.firstName} {user.lastName}
+            </Box>
+            <Box sx={{ color: 'text.secondary' }}>{ROLE_LABELS[user.role]}</Box>
+          </Box>
+        </ButtonBase>
       </Tooltip>
       <Menu
         anchorEl={anchor}

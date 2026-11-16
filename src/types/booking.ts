@@ -59,4 +59,8 @@ export interface BookingStatusUpdate {
 export interface BookingFilters {
   status?: BookingStatus;
   facilityId?: number;
+  /** First day to include, as `YYYY-MM-DD`. */
+  from?: string;
+  /** Last day to include, as `YYYY-MM-DD`. */
+  to?: string;
 }

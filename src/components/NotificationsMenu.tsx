@@ -1,5 +1,4 @@
-import NotificationsIcon from '@mui/icons-material/Notifications';
-import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -8,10 +7,12 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 
+import bellIcon from '../assets/icons/bell.svg';
 import {
   useMarkNotificationRead,
   useNotifications,
 } from '../hooks/useNotifications';
+import { COLORS } from '../theme';
 import type { UserNotification } from '../types/notification';
 
 const formatSentAt = (sentAt: string): string =>
@@ -20,8 +21,15 @@ const formatSentAt = (sentAt: string): string =>
     timeStyle: 'short',
   });
 
+const describeUnread = (count: number): string => {
+  if (count === 0) {
+    return 'Notificări';
+  }
+  return count === 1 ? 'Notificări (1 nouă)' : `Notificări (${count} noi)`;
+};
+
 /**
- * Bell button in the app bar with the number of unread notifications;
+ * Bell button in the app bar; a red dot marks unread notifications and
  * opening a notification marks it as read.
  *
  * @return The rendered button and menu.
@@ -43,14 +51,38 @@ export function NotificationsMenu() {
     <>
       <Tooltip title="Notificări">
         <IconButton
-          color="inherit"
           onClick={(event) => setAnchor(event.currentTarget)}
-          aria-label={`Notificări, ${unreadCount} necitite`}
+          aria-label={describeUnread(unreadCount)}
           aria-haspopup="menu"
+          sx={{
+            position: 'relative',
+            width: 44,
+            height: 44,
+            borderRadius: '12px',
+            border: `1px solid ${COLORS.border}`,
+            bgcolor: 'background.paper',
+          }}
         >
-          <Badge badgeContent={unreadCount} color="error">
-            <NotificationsIcon />
-          </Badge>
+          <Box
+            component="img"
+            src={bellIcon}
+            alt=""
+            sx={{ width: 20, height: 20, display: 'block' }}
+          />
+          {unreadCount > 0 && (
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 9,
+                right: 10,
+                width: 12,
+                height: 12,
+                borderRadius: '4px',
+                bgcolor: COLORS.errorDot,
+                border: '2px solid #FFFFFF',
+              }}
+            />
+          )}
         </IconButton>
       </Tooltip>
       <Menu
