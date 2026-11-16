@@ -18,6 +18,47 @@ export const httpClient = axios.create({
   timeout: 10_000,
 });
 
+let accessToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+/**
+ * Sets the token sent as `Authorization: Bearer` on every request.
+ *
+ * @param token The JWT access token, or `null` after logout.
+ */
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+/**
+ * Registers the callback run when the API rejects the current token.
+ *
+ * @param handler Called on a 401 response to an authenticated request.
+ */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+httpClient.interceptors.request.use((config) => {
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return config;
+});
+
+httpClient.interceptors.response.use(undefined, (error: unknown) => {
+  // A 401 on a request that carried a token means the session expired or
+  // was revoked; a 401 on login just means wrong credentials.
+  if (
+    isAxiosError(error) &&
+    error.response?.status === 401 &&
+    error.config?.headers?.Authorization
+  ) {
+    unauthorizedHandler?.();
+  }
+  return Promise.reject(error);
+});
+
 const isApiError = (data: unknown): data is ApiError =>
   typeof data === 'object' &&
   data !== null &&

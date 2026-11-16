@@ -9,7 +9,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
 import { DeleteFacilityDialog } from '../components/DeleteFacilityDialog';
@@ -38,15 +38,27 @@ interface FormDialogState {
 const parseType = (value: string | null): FacilityType | undefined =>
   FACILITY_TYPES.find((type) => type === value);
 
+/** Props of {@link FacilitiesPage}. */
+export interface FacilitiesPageProps {
+  /** Shows the add, edit and delete actions (administrators only). */
+  canManage: boolean;
+}
+
 /**
- * Facility management page: lists, filters and manages facilities.
+ * Facilities page: lists and filters facilities; administrators can also
+ * add, edit and delete them.
  *
+ * @param props Whether the management actions are shown.
  * @return The rendered page.
  */
-export function FacilitiesPage() {
+export function FacilitiesPage({ canManage }: FacilitiesPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const typeFilter = parseType(searchParams.get('type'));
-  const facilitiesQuery = useFacilities({ type: typeFilter });
+  const navigate = useNavigate();
+  const facilitiesQuery = useFacilities({
+    type: typeFilter,
+    active: canManage ? undefined : true,
+  });
   const createMutation = useCreateFacility();
   const updateMutation = useUpdateFacility();
   const [formDialog, setFormDialog] = useState<FormDialogState>({
@@ -178,8 +190,9 @@ export function FacilitiesPage() {
     return (
       <FacilityList
         facilities={facilitiesQuery.data}
-        onEdit={(facility) => openFormDialog(facility)}
-        onDelete={(facility) => openDeleteDialog(facility)}
+        onOpen={(facility) => navigate(`/facilities/${facility.id}`)}
+        onEdit={canManage ? openFormDialog : undefined}
+        onDelete={canManage ? openDeleteDialog : undefined}
       />
     );
   };
@@ -195,7 +208,7 @@ export function FacilitiesPage() {
         }}
       >
         <Typography variant="h5" component="h1">
-          Gestionare facilități
+          {canManage ? 'Gestionare facilități' : 'Facilități sportive'}
         </Typography>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <TextField
@@ -213,13 +226,15 @@ export function FacilitiesPage() {
               </MenuItem>
             ))}
           </TextField>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => openFormDialog(null)}
-          >
-            Adaugă facilitate
-          </Button>
+          {canManage && (
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => openFormDialog(null)}
+            >
+              Adaugă facilitate
+            </Button>
+          )}
         </Stack>
       </Stack>
       {renderContent()}
