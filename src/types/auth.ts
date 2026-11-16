@@ -27,9 +27,11 @@ export interface LoginRequest {
   password: string;
 }
 
-/** Access token issued after logging in (OpenAPI `AuthResponse`). */
+/**
+ * Result of logging in (OpenAPI `AuthResponse`). The JWT itself is set as
+ * an HttpOnly cookie and is not part of the body.
+ */
 export interface AuthResponse {
-  accessToken: string;
   tokenType: string;
   /** Token lifetime in seconds. */
   expiresIn: number;

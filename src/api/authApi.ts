@@ -8,17 +8,27 @@ import { httpClient } from './httpClient';
 
 const LOGIN_PATH = '/auth/login';
 const REGISTER_PATH = '/auth/register';
+const LOGOUT_PATH = '/auth/logout';
 const ME_PATH = '/users/me';
 
 /**
- * Logs in with email and password.
+ * Logs in with email and password. The backend sets the JWT as an
+ * HttpOnly cookie.
  *
  * @param credentials The email and password.
- * @return The access token and the user.
+ * @return The token lifetime and the user.
  */
 export async function login(credentials: LoginRequest): Promise<AuthResponse> {
   const response = await httpClient.post<AuthResponse>(LOGIN_PATH, credentials);
   return response.data;
+}
+
+/**
+ * Asks the backend to delete the HttpOnly auth cookie, which scripts
+ * cannot remove themselves.
+ */
+export async function logout(): Promise<void> {
+  await httpClient.post(LOGOUT_PATH);
 }
 
 /**

@@ -2,10 +2,15 @@ import type { User } from '../types/auth';
 
 const SESSION_KEY = 'sportUsv.session';
 
-/** The logged-in user's token, kept between page reloads. */
+/**
+ * The logged-in user, kept between page reloads.
+ *
+ * The JWT is not stored here: the backend keeps it in an HttpOnly cookie
+ * that scripts cannot read, so an XSS bug cannot steal it. This record only
+ * drives the UI; the API still checks the cookie on every request.
+ */
 export interface Session {
-  accessToken: string;
-  /** Expiry time, in milliseconds since the epoch. */
+  /** Expiry time of the auth cookie, in milliseconds since the epoch. */
   expiresAt: number;
   user: User;
 }
@@ -16,7 +21,8 @@ const isSession = (value: unknown): value is Session => {
   }
   const session = value as Partial<Session>;
   return (
-    typeof session.accessToken === 'string' &&
+    // Sessions saved by older versions held the JWT itself; drop them.
+    !('accessToken' in session) &&
     typeof session.expiresAt === 'number' &&
     typeof session.user === 'object' &&
     session.user !== null
