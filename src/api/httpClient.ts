@@ -16,43 +16,33 @@ export const httpClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 10_000,
+  // The JWT lives in an HttpOnly cookie set by the backend; the browser
+  // attaches it, and frontend code never sees it.
+  withCredentials: true,
 });
 
-let accessToken: string | null = null;
+/** Login answers 401 for wrong credentials, not for an expired session. */
+const LOGIN_PATH = '/auth/login';
+
 let unauthorizedHandler: (() => void) | null = null;
 
 /**
- * Sets the token sent as `Authorization: Bearer` on every request.
+ * Registers the callback run when the API rejects the session cookie.
  *
- * @param token The JWT access token, or `null` after logout.
- */
-export function setAccessToken(token: string | null): void {
-  accessToken = token;
-}
-
-/**
- * Registers the callback run when the API rejects the current token.
- *
- * @param handler Called on a 401 response to an authenticated request.
+ * @param handler Called on a 401 response while logged in, or `null`
+ *   when logged out.
  */
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
-httpClient.interceptors.request.use((config) => {
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return config;
-});
-
 httpClient.interceptors.response.use(undefined, (error: unknown) => {
-  // A 401 on a request that carried a token means the session expired or
-  // was revoked; a 401 on login just means wrong credentials.
+  // While logged in, a 401 means the session expired or was revoked; a 401
+  // on login just means wrong credentials.
   if (
     isAxiosError(error) &&
     error.response?.status === 401 &&
-    error.config?.headers?.Authorization
+    error.config?.url !== LOGIN_PATH
   ) {
     unauthorizedHandler?.();
   }

@@ -5,9 +5,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   getCurrentUser,
   login as apiLogin,
+  logout as apiLogout,
   register as apiRegister,
 } from '../api/authApi';
-import { setAccessToken, setUnauthorizedHandler } from '../api/httpClient';
+import { setUnauthorizedHandler } from '../api/httpClient';
 import type { LoginRequest, RegisterRequest, User } from '../types/auth';
 import type { AuthContextValue, LogoutReason } from './authContext';
 import { AuthContext } from './authContext';
@@ -18,35 +19,31 @@ import { clearSession, loadSession, saveSession } from './authSession';
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const MS_PER_SECOND = 1000;
 
-const restoreSession = (): Session | null => {
-  const session = loadSession();
-  setAccessToken(session?.accessToken ?? null);
-  return session;
-};
-
 /** Props of {@link AuthProvider}. */
 export interface AuthProviderProps {
   children: ReactNode;
 }
 
 /**
- * Keeps the logged-in user and the JWT, restores them after a reload and
- * logs the user out when the token expires or is rejected by the API.
+ * Keeps the logged-in user, restores it after a reload and logs the user
+ * out when the session cookie expires or is rejected by the API. The JWT
+ * itself stays in an HttpOnly cookie that this code never touches.
  *
  * @param props The application tree.
  * @return The provider.
  */
 export function AuthProvider({ children }: AuthProviderProps) {
   const queryClient = useQueryClient();
-  const [session, setSession] = useState<Session | null>(restoreSession);
+  const [session, setSession] = useState<Session | null>(loadSession);
   const [logoutReason, setLogoutReason] = useState<LogoutReason>(null);
   const hasSession = session !== null;
   const expiresAt = session?.expiresAt;
 
   const logout = useCallback(
     (reason: LogoutReason = null) => {
+      // Best effort: the cookie also expires on its own.
+      apiLogout().catch(() => undefined);
       clearSession();
-      setAccessToken(null);
       setSession(null);
       setLogoutReason(reason);
       queryClient.clear();
@@ -56,16 +53,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const startSession = useCallback((next: Session) => {
     saveSession(next);
-    setAccessToken(next.accessToken);
     setSession(next);
     setLogoutReason(null);
   }, []);
 
-  // The API rejected the token (expired, revoked or user deleted).
+  // The API rejected the cookie (expired, revoked or user deleted). Only
+  // while logged in, so a 401 for anonymous visitors is not a "logout".
   useEffect(() => {
+    if (!hasSession) {
+      return undefined;
+    }
     setUnauthorizedHandler(() => logout('expired'));
     return () => setUnauthorizedHandler(null);
-  }, [logout]);
+  }, [hasSession, logout]);
 
   // Log out exactly when the token expires.
   useEffect(() => {
@@ -104,7 +104,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async (credentials: LoginRequest): Promise<User> => {
       const response = await apiLogin(credentials);
       startSession({
-        accessToken: response.accessToken,
         expiresAt: Date.now() + response.expiresIn * MS_PER_SECOND,
         user: response.user,
       });
