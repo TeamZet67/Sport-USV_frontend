@@ -46,6 +46,16 @@ const EMPTY_FORM: FormValues = {
   confirmPassword: '',
 };
 
+/** Fields in the order they appear in the form. */
+const FIELD_ORDER: readonly (keyof FormValues)[] = [
+  'firstName',
+  'lastName',
+  'email',
+  'phone',
+  'password',
+  'confirmPassword',
+];
+
 const byteLength = (value: string): number =>
   new TextEncoder().encode(value).length;
 
@@ -114,7 +124,11 @@ export function RegisterPage() {
     event.preventDefault();
     const validationErrors = validate(values);
     setErrors(validationErrors);
-    if (Object.keys(validationErrors).length === 0) {
+    const firstInvalid = FIELD_ORDER.find((field) => validationErrors[field]);
+    if (firstInvalid) {
+      // The form scrolls inside the card, so bring the first error into view.
+      document.getElementById(`register-${firstInvalid}`)?.focus();
+    } else {
       registerMutation.mutate(toRequest(values));
     }
   };

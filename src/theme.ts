@@ -32,6 +32,34 @@ export const FACILITY_TYPE_COLORS: Readonly<Record<FacilityType, string>> = {
   GYM: COLORS.warningBackground,
 };
 
+/** Width of the custom scrollbar, in pixels. */
+export const SCROLLBAR_SIZE = 10;
+
+/**
+ * `sx` for a slim scrollbar: a rounded slate thumb on a transparent track,
+ * darker on hover (WebKit/Blink and Firefox).
+ */
+export const scrollbarSx = {
+  // Chrome ignores the ::-webkit-scrollbar rules when these standard
+  // properties are set, so only browsers without them (Firefox) get these.
+  '@supports not selector(::-webkit-scrollbar)': {
+    scrollbarWidth: 'thin',
+    scrollbarColor: `${COLORS.inputBorder} transparent`,
+  },
+  '&::-webkit-scrollbar': {
+    width: SCROLLBAR_SIZE,
+    height: SCROLLBAR_SIZE,
+  },
+  '&::-webkit-scrollbar-track': { background: 'transparent' },
+  '&::-webkit-scrollbar-thumb': {
+    backgroundColor: COLORS.inputBorder,
+    borderRadius: SCROLLBAR_SIZE,
+    border: '3px solid transparent',
+    backgroundClip: 'content-box',
+  },
+  '&::-webkit-scrollbar-thumb:hover': { backgroundColor: '#94A3B8' },
+} as const;
+
 /** Font stack for headings and the brand name. */
 export const HEADING_FONT = '"Plus Jakarta Sans", "Inter", sans-serif';
 
