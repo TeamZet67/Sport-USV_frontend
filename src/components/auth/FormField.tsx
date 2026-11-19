@@ -26,7 +26,7 @@ export const formInputSx = {
 export interface FormFieldProps {
   /** Id of the input, used by the `<label>`. */
   htmlFor: string;
-  label: string;
+  label: ReactNode;
   /** Optional element on the right of the label, e.g. a link. */
   action?: ReactNode;
   children: ReactNode;

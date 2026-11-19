@@ -21,6 +21,7 @@ export const COLORS = {
   successBackground: '#DCFCE7',
   warningText: '#92400E',
   warningBackground: '#FEF3C7',
+  warningTextStrong: '#78350F',
   errorDot: '#DC2626',
   disabledBackground: '#F1F5F9',
   slotFreeBackground: '#F0FDF4',

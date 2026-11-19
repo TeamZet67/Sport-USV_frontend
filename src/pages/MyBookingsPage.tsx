@@ -8,7 +8,8 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
 import { BookingStatusChip } from '../components/BookingStatusChip';
@@ -18,6 +19,7 @@ import { NotificationSnackbar } from '../components/NotificationSnackbar';
 import { useBookings, useCancelBooking } from '../hooks/useBookings';
 import type { Booking } from '../types/booking';
 import { formatDate, formatInterval } from '../utils/date';
+import type { BookingsPageState } from './BookingConfirmPage';
 
 const canCancel = (booking: Booking): boolean =>
   (booking.status === 'PENDING' || booking.status === 'ACCEPTED') &&
@@ -33,7 +35,23 @@ export function MyBookingsPage() {
   const bookingsQuery = useBookings();
   const cancelMutation = useCancelBooking();
   const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
-  const [notification, setNotification] = useState<Notification | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const notice = (location.state as BookingsPageState | null)?.notice;
+  const [notification, setNotification] = useState<Notification | null>(() =>
+    notice ? { id: Date.now(), severity: 'success', message: notice } : null,
+  );
+
+  // Show the notice once: drop it from the history entry so a reload or
+  // going back does not show it again.
+  useEffect(() => {
+    if (notice) {
+      navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      });
+    }
+  }, [notice, navigate, location.pathname, location.search]);
 
   const handleCancelConfirm = () => {
     if (!bookingToCancel) {

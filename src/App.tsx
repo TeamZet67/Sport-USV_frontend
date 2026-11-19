@@ -20,6 +20,7 @@ import { UserMenu } from './components/UserMenu';
 import { useAuth } from './hooks/useAuth';
 import { AdminBookingsPage } from './pages/AdminBookingsPage';
 import { AuthPage } from './pages/AuthPage';
+import { BookingConfirmPage } from './pages/BookingConfirmPage';
 import { FacilitiesPage } from './pages/FacilitiesPage';
 import { FacilityDetailsPage } from './pages/FacilityDetailsPage';
 import { HomePage } from './pages/HomePage';
@@ -178,6 +179,10 @@ export function App() {
           <Route
             path="facilities/:facilityId"
             element={<FacilityDetailsPage />}
+          />
+          <Route
+            path="facilities/:facilityId/confirm"
+            element={<BookingConfirmPage />}
           />
           <Route path="bookings" element={<MyBookingsPage />} />
           <Route path="admin" element={<AuthGuard role="ADMIN" />}>

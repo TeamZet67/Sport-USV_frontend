@@ -220,3 +220,59 @@ export function formatDuration(minutes: number): string {
   }
   return rest === 0 ? hourText : `${hourText} ${rest} min`;
 }
+
+const MEDIUM_DATE_FORMAT = new Intl.DateTimeFormat('ro-RO', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/**
+ * Formats an ISO day with the full weekday and a short month, e.g.
+ * `2026-10-28` as `Miercuri, 28 oct 2026`.
+ *
+ * @param isoDate The day as `YYYY-MM-DD`.
+ * @return The formatted day.
+ */
+export function formatMediumDate(isoDate: string): string {
+  const parts = MEDIUM_DATE_FORMAT.formatToParts(parseIsoDate(isoDate));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? '';
+  return `${capitalize(part('weekday'))}, ${part('day')} ${stripDots(
+    part('month'),
+  )} ${part('year')}`;
+}
+
+/** A slot identified by its day and start time, as kept in the URL. */
+export interface SlotParam {
+  /** The day as `YYYY-MM-DD`. */
+  date: string;
+  /** The start time as `HH:MM`. */
+  startTime: string;
+}
+
+const SLOT_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
+
+/**
+ * Parses the `?slot=` URL parameter, e.g. `2026-10-28T16:00`.
+ *
+ * @param value The parameter value, if any.
+ * @return The slot, or `null` when missing or malformed.
+ */
+export function parseSlotParam(value: string | null): SlotParam | null {
+  const match = value ? SLOT_PATTERN.exec(value) : null;
+  return match && isIsoDate(match[1])
+    ? { date: match[1], startTime: match[2] }
+    : null;
+}
+
+/**
+ * Formats a slot for the `?slot=` URL parameter.
+ *
+ * @param slot The slot.
+ * @return The value as `YYYY-MM-DDTHH:MM`.
+ */
+export function formatSlotParam(slot: SlotParam): string {
+  return `${slot.date}T${slot.startTime.slice(0, 5)}`;
+}

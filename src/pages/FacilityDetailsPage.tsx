@@ -9,18 +9,17 @@ import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import {
   Link as RouterLink,
   useLocation,
+  useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
 import { homePathFor } from '../auth/authContext';
-import { BookingSummaryDialog } from '../components/BookingSummaryDialog';
 import { FacilitySummaryCard } from '../components/calendar/FacilitySummaryCard';
 import type { ChosenSlot } from '../components/calendar/SelectedSlotCard';
 import {
@@ -40,7 +39,6 @@ import type { Notification } from '../components/NotificationSnackbar';
 import { NotificationSnackbar } from '../components/NotificationSnackbar';
 import { ScheduleFormDialog } from '../components/ScheduleFormDialog';
 import { useAuth } from '../hooks/useAuth';
-import { useCreateBooking } from '../hooks/useBookings';
 import { useFacility } from '../hooks/useFacilities';
 import {
   useReplaceSchedules,
@@ -51,8 +49,10 @@ import { COLORS } from '../theme';
 import type { Schedule, ScheduleInput } from '../types/schedule';
 import {
   addDays,
+  formatSlotParam,
   formatSpacedInterval,
   isIsoDate,
+  parseSlotParam,
   startOfWeek,
   toIsoDate,
   weekdayIndex,
@@ -64,21 +64,12 @@ export interface FacilityDetailsState {
   from?: string;
 }
 
-const SLOT_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
-
 const parseWeek = (value: string | null, currentMonday: string): string => {
   if (!value || !isIsoDate(value)) {
     return currentMonday;
   }
   const monday = startOfWeek(value);
   return monday < currentMonday ? currentMonday : monday;
-};
-
-const parseSlot = (value: string | null): SlotSelection | null => {
-  const match = value ? SLOT_PATTERN.exec(value) : null;
-  return match && isIsoDate(match[1])
-    ? { date: match[1], startTime: match[2] }
-    : null;
 };
 
 const hoursOn = (
@@ -136,6 +127,7 @@ const PageSkeleton = () => (
 export function FacilityDetailsPage() {
   const facilityId = Number(useParams().facilityId);
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const theme = useTheme();
   const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
@@ -144,7 +136,7 @@ export function FacilityDetailsPage() {
   const today = toIsoDate();
   const currentMonday = startOfWeek(today);
   const monday = parseWeek(searchParams.get('week'), currentMonday);
-  const requestedSlot = parseSlot(searchParams.get('slot'));
+  const requestedSlot = parseSlotParam(searchParams.get('slot'));
   const [previousMonday, setPreviousMonday] = useState<string | null>(null);
 
   const facilityQuery = useFacility(facilityId);
@@ -157,9 +149,7 @@ export function FacilityDetailsPage() {
     isActive,
   );
 
-  const createMutation = useCreateBooking();
   const scheduleMutation = useReplaceSchedules(facilityId);
-  const [summary, setSummary] = useState({ open: false, key: 0 });
   const [scheduleDialog, setScheduleDialog] = useState({
     open: false,
     key: 0,
@@ -212,51 +202,20 @@ export function FacilityDetailsPage() {
   };
 
   const handleSelect = (next: SlotSelection | null) => {
-    updateParams({ slot: next ? `${next.date}T${next.startTime}` : null });
+    updateParams({ slot: next ? formatSlotParam(next) : null });
   };
 
-  const openSummary = () => {
-    createMutation.reset();
-    setSummary((current) => ({ open: true, key: current.key + 1 }));
-  };
-
-  const closeSummary = () =>
-    setSummary((current) => ({ ...current, open: false }));
-
-  const handleConfirm = (notes: string) => {
+  const continueToConfirm = () => {
     if (!chosen) {
       return;
     }
-    createMutation.mutate(
-      {
-        facilityId,
-        bookingDate: chosen.date,
-        startTime: chosen.slot.startTime,
-        endTime: chosen.slot.endTime,
-        notes: notes || null,
-      },
-      {
-        onSuccess: () => {
-          updateParams({ slot: null });
-          setNotification({
-            id: Date.now(),
-            severity: 'success',
-            message: 'Cererea a fost trimisă. O găsiți în „Rezervările mele”.',
-          });
-        },
-        onError: (error) => {
-          if (isAxiosError(error) && error.response?.status === 409) {
-            updateParams({ slot: null });
-          }
-          setNotification({
-            id: Date.now(),
-            severity: 'error',
-            message: getErrorMessage(error),
-          });
-        },
-        onSettled: closeSummary,
-      },
-    );
+    const slot = formatSlotParam({
+      date: chosen.date,
+      startTime: chosen.slot.startTime,
+    });
+    navigate(`/facilities/${facilityId}/confirm?slot=${slot}`, {
+      state: location.state,
+    });
   };
 
   const closeScheduleDialog = () => {
@@ -464,26 +423,19 @@ export function FacilityDetailsPage() {
           >
             {facilityCard}
             {facility.isActive && (
-              <SelectedSlotCard chosen={chosen} onContinue={openSummary} />
+              <SelectedSlotCard
+                chosen={chosen}
+                onContinue={continueToConfirm}
+              />
             )}
           </Stack>
         )}
       </Box>
 
       {isNarrow && chosen && (
-        <SelectedSlotBar chosen={chosen} onContinue={openSummary} />
+        <SelectedSlotBar chosen={chosen} onContinue={continueToConfirm} />
       )}
 
-      <BookingSummaryDialog
-        key={`summary-${summary.key}`}
-        open={summary.open && chosen !== null}
-        facilityName={facility.name}
-        date={chosen?.date ?? ''}
-        slot={chosen?.slot ?? null}
-        isSubmitting={createMutation.isPending}
-        onCancel={closeSummary}
-        onConfirm={handleConfirm}
-      />
       <ScheduleFormDialog
         key={`schedule-${scheduleDialog.key}`}
         open={scheduleDialog.open}
