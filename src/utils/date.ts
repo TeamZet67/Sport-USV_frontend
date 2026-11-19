@@ -97,3 +97,126 @@ export function formatSpacedInterval(
 export function formatInterval(startTime: string, endTime: string): string {
   return `${startTime}–${endTime}`;
 }
+
+/** Short weekday labels, Monday first, as in the design. */
+export const SHORT_WEEKDAYS: readonly string[] = [
+  'Lun',
+  'Mar',
+  'Mie',
+  'Joi',
+  'Vin',
+  'Sâm',
+  'Dum',
+];
+
+/**
+ * Returns the position of an ISO day in its week (0 = Monday … 6 = Sunday).
+ *
+ * @param isoDate The day as `YYYY-MM-DD`.
+ * @return The weekday index.
+ */
+export function weekdayIndex(isoDate: string): number {
+  return (parseIsoDate(isoDate).getDay() + 6) % 7;
+}
+
+/**
+ * Shifts an ISO day by a number of days, in local time.
+ *
+ * @param isoDate The day as `YYYY-MM-DD`.
+ * @param days The number of days to add; negative to go back.
+ * @return The shifted day as `YYYY-MM-DD`.
+ */
+export function addDays(isoDate: string, days: number): string {
+  const date = parseIsoDate(isoDate);
+  date.setDate(date.getDate() + days);
+  return toIsoDate(date);
+}
+
+/**
+ * Returns the Monday of the week that contains an ISO day.
+ *
+ * @param isoDate The day as `YYYY-MM-DD`.
+ * @return The Monday as `YYYY-MM-DD`.
+ */
+export function startOfWeek(isoDate: string): string {
+  return addDays(isoDate, -weekdayIndex(isoDate));
+}
+
+/**
+ * Checks that a string is a real calendar day as `YYYY-MM-DD`.
+ *
+ * @param value The string to check.
+ * @return Whether the value is a valid ISO day.
+ */
+export function isIsoDate(value: string): boolean {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    toIsoDate(parseIsoDate(value)) === value
+  );
+}
+
+const DAY_MONTH_FORMAT = new Intl.DateTimeFormat('ro-RO', {
+  day: 'numeric',
+  month: 'short',
+});
+
+const dayMonth = (isoDate: string) =>
+  stripDots(DAY_MONTH_FORMAT.format(parseIsoDate(isoDate)));
+
+/**
+ * Formats the week that starts on a Monday, e.g. `26 oct – 1 nov 2026`,
+ * `2 – 8 nov 2026` or `29 dec 2026 – 4 ian 2027`.
+ *
+ * @param monday The Monday as `YYYY-MM-DD`.
+ * @return The formatted range.
+ */
+export function formatWeekRange(monday: string): string {
+  const sunday = addDays(monday, 6);
+  const [startYear, startMonth, startDay] = monday.split('-');
+  const [endYear, endMonth] = sunday.split('-');
+  if (startYear !== endYear) {
+    return `${dayMonth(monday)} ${startYear} – ${dayMonth(sunday)} ${endYear}`;
+  }
+  const start =
+    startMonth === endMonth ? String(Number(startDay)) : dayMonth(monday);
+  return `${start} – ${dayMonth(sunday)} ${endYear}`;
+}
+
+const FULL_DATE_FORMAT = new Intl.DateTimeFormat('ro-RO', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/**
+ * Formats an ISO day in full, e.g. `2026-10-28` as
+ * `Miercuri, 28 octombrie 2026`.
+ *
+ * @param isoDate The day as `YYYY-MM-DD`.
+ * @return The formatted day.
+ */
+export function formatLongDate(isoDate: string): string {
+  const parts = FULL_DATE_FORMAT.formatToParts(parseIsoDate(isoDate));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? '';
+  return `${capitalize(part('weekday'))}, ${part('day')} ${part(
+    'month',
+  )} ${part('year')}`;
+}
+
+/**
+ * Formats a slot length, e.g. `1 oră`, `1 oră 30 min`, `2 ore` or `45 min`.
+ *
+ * @param minutes The length in minutes.
+ * @return The formatted length.
+ */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourText = hours === 1 ? '1 oră' : `${hours} ore`;
+  if (hours === 0) {
+    return `${rest} min`;
+  }
+  return rest === 0 ? hourText : `${hourText} ${rest} min`;
+}

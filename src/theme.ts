@@ -23,6 +23,10 @@ export const COLORS = {
   warningBackground: '#FEF3C7',
   errorDot: '#DC2626',
   disabledBackground: '#F1F5F9',
+  slotFreeBackground: '#F0FDF4',
+  slotFreeBorder: '#BBF7D0',
+  slotFreeHover: '#DCFCE7',
+  legendFreeBorder: '#86EFAC',
 } as const;
 
 /** Background tint used for each facility type (cards, list tiles). */
