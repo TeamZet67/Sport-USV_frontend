@@ -276,3 +276,26 @@ export function parseSlotParam(value: string | null): SlotParam | null {
 export function formatSlotParam(slot: SlotParam): string {
   return `${slot.date}T${slot.startTime.slice(0, 5)}`;
 }
+
+/**
+ * Describes when something happened, relative to today, e.g. `azi la 10:24`,
+ * `ieri la 10:24`, `pe 26 oct la 10:24` or `pe 26 oct 2025 la 10:24`.
+ *
+ * @param timestamp An API timestamp in local time, e.g.
+ *     `2026-10-28T10:24:05.123456`.
+ * @return The description.
+ */
+export function formatSentAt(timestamp: string): string {
+  const day = timestamp.slice(0, 10);
+  const time = timestamp.slice(11, 16);
+  const today = toIsoDate();
+  if (day === today) {
+    return `azi la ${time}`;
+  }
+  if (day === addDays(today, -1)) {
+    return `ieri la ${time}`;
+  }
+  const year =
+    day.slice(0, 4) === today.slice(0, 4) ? '' : ` ${day.slice(0, 4)}`;
+  return `pe ${dayMonth(day)}${year} la ${time}`;
+}
