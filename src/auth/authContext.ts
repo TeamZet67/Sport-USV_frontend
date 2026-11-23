@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { Location } from 'react-router-dom';
 
 import type {
   LoginRequest,
@@ -33,4 +34,12 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
  */
 export function homePathFor(role: UserRole): string {
   return role === 'ADMIN' ? '/admin/facilities' : '/facilities';
+}
+
+/**
+ * Router state of the login and registration routes: `AuthGuard` sets
+ * `from` when it redirects there, so the user comes back after logging in.
+ */
+export interface AuthRedirectState {
+  from?: Pick<Location, 'pathname' | 'search'>;
 }

@@ -1,22 +1,18 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { useMutation } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
-import { Navigate, Link as RouterLink } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
 
-import { getErrorMessage } from '../api/httpClient';
-import { homePathFor } from '../auth/authContext';
-import { AuthCard } from '../components/AuthCard';
-import { PasswordField } from '../components/PasswordField';
-import { useAuth } from '../hooks/useAuth';
-import type { RegisterRequest } from '../types/auth';
-import { PASSWORD_MIN_LENGTH, USV_EMAIL_PATTERN } from '../types/auth';
+import { getErrorMessage } from '../../api/httpClient';
+import { useAuth } from '../../hooks/useAuth';
+import type { RegisterRequest } from '../../types/auth';
+import { PASSWORD_MIN_LENGTH, USV_EMAIL_PATTERN } from '../../types/auth';
+import { PasswordField } from '../PasswordField';
+import { FormField, formInputSx, UsvEmailNote } from './FormField';
 
 const NAME_MAX_LENGTH = 100;
 const PHONE_MAX_LENGTH = 20;
@@ -42,6 +38,16 @@ const EMPTY_FORM: FormValues = {
   password: '',
   confirmPassword: '',
 };
+
+/** Fields in the order they appear in the form. */
+const FIELD_ORDER: readonly (keyof FormValues)[] = [
+  'firstName',
+  'lastName',
+  'email',
+  'phone',
+  'password',
+  'confirmPassword',
+];
 
 const byteLength = (value: string): number =>
   new TextEncoder().encode(value).length;
@@ -80,20 +86,23 @@ const toRequest = (values: FormValues): RegisterRequest => ({
 });
 
 /**
- * Registration page: creates a student account with a USV email and logs
+ * Registration form: creates a student account with a USV email and logs
  * the new user in.
  *
- * @return The rendered page.
+ * @return The rendered form.
  */
-export function RegisterPage() {
-  const { user, register } = useAuth();
+export function RegisterForm() {
+  const { register } = useAuth();
   const [values, setValues] = useState<FormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
   const registerMutation = useMutation({ mutationFn: register });
+  const errorRef = useRef<HTMLDivElement>(null);
 
-  if (user) {
-    return <Navigate to={homePathFor(user.role)} replace />;
-  }
+  useEffect(() => {
+    if (registerMutation.isError) {
+      errorRef.current?.focus();
+    }
+  }, [registerMutation.isError]);
 
   const setField = (field: keyof FormValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -104,97 +113,97 @@ export function RegisterPage() {
     event.preventDefault();
     const validationErrors = validate(values);
     setErrors(validationErrors);
-    if (Object.keys(validationErrors).length === 0) {
+    const firstInvalid = FIELD_ORDER.find((field) => validationErrors[field]);
+    if (firstInvalid) {
+      // The form scrolls inside the card, so bring the first error into view.
+      document.getElementById(`register-${firstInvalid}`)?.focus();
+    } else {
       registerMutation.mutate(toRequest(values));
     }
   };
 
   const fieldProps = (field: keyof FormValues) => ({
+    id: `register-${field}`,
     value: values[field],
     onChange: (event: { target: { value: string } }) =>
       setField(field, event.target.value),
     error: Boolean(errors[field]),
     helperText: errors[field],
+    fullWidth: true,
+    sx: formInputSx,
   });
 
   return (
-    <AuthCard
-      title="Creare cont"
-      subtitle="Contul se poate crea doar cu adresa de email instituțională USV."
-    >
-      <Box component="form" noValidate onSubmit={handleSubmit}>
-        <Stack spacing={2}>
-          {registerMutation.isError && (
-            <Alert severity="error">
-              {getErrorMessage(registerMutation.error)}
-            </Alert>
-          )}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+    <Box component="form" noValidate onSubmit={handleSubmit}>
+      <Stack spacing={2.5}>
+        {registerMutation.isError && (
+          <Alert severity="error" ref={errorRef} tabIndex={-1}>
+            {getErrorMessage(registerMutation.error)}
+          </Alert>
+        )}
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+          <FormField htmlFor="register-firstName" label="Prenume">
             <TextField
-              label="Prenume"
               autoComplete="given-name"
-              autoFocus
               required
-              fullWidth
               slotProps={{ htmlInput: { maxLength: NAME_MAX_LENGTH } }}
               {...fieldProps('firstName')}
             />
+          </FormField>
+          <FormField htmlFor="register-lastName" label="Nume">
             <TextField
-              label="Nume"
               autoComplete="family-name"
               required
-              fullWidth
               slotProps={{ htmlInput: { maxLength: NAME_MAX_LENGTH } }}
               {...fieldProps('lastName')}
             />
-          </Stack>
+          </FormField>
+        </Stack>
+        <FormField htmlFor="register-email" label="Email instituțional">
           <TextField
-            label="Email instituțional"
             type="email"
             autoComplete="email"
             placeholder="prenume.nume@student.usv.ro"
             required
             {...fieldProps('email')}
           />
+        </FormField>
+        <FormField htmlFor="register-phone" label="Telefon (opțional)">
           <TextField
-            label="Telefon"
             type="tel"
             autoComplete="tel"
+            placeholder="07xx xxx xxx"
             slotProps={{ htmlInput: { maxLength: PHONE_MAX_LENGTH } }}
             {...fieldProps('phone')}
-            helperText={errors.phone ?? 'Opțional'}
           />
+        </FormField>
+        <FormField htmlFor="register-password" label="Parolă">
           <PasswordField
-            label="Parolă"
             autoComplete="new-password"
+            placeholder={`Minim ${PASSWORD_MIN_LENGTH} caractere`}
             required
             {...fieldProps('password')}
-            helperText={
-              errors.password ?? `Minimum ${PASSWORD_MIN_LENGTH} caractere`
-            }
           />
+        </FormField>
+        <FormField htmlFor="register-confirmPassword" label="Confirmare parolă">
           <PasswordField
-            label="Confirmare parolă"
             autoComplete="new-password"
+            placeholder="Repetă parola"
             required
             {...fieldProps('confirmPassword')}
           />
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            loading={registerMutation.isPending}
-          >
-            Creează contul
-          </Button>
-          <Typography variant="body2" sx={{ textAlign: 'center' }}>
-            Aveți deja cont?{' '}
-            <Link component={RouterLink} to="/login">
-              Autentificați-vă
-            </Link>
-          </Typography>
-        </Stack>
-      </Box>
-    </AuthCard>
+        </FormField>
+        <UsvEmailNote />
+        <Button
+          type="submit"
+          variant="contained"
+          fullWidth
+          loading={registerMutation.isPending}
+          sx={{ height: 52, borderRadius: '12px', fontSize: 16 }}
+        >
+          Creează contul
+        </Button>
+      </Stack>
+    </Box>
   );
 }

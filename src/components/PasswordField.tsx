@@ -28,6 +28,8 @@ export function PasswordField(props: TextFieldProps) {
                 onClick={() => setVisible((current) => !current)}
                 onMouseDown={(event) => event.preventDefault()}
                 edge="end"
+                size="small"
+                sx={{ color: '#64748B' }}
               >
                 {visible ? <VisibilityOff /> : <Visibility />}
               </IconButton>

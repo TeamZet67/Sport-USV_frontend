@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="SVG">
+<path id="Vector" d="M44 20H476C489.255 20 500 30.7452 500 44V476C500 489.255 489.255 500 476 500H44C30.7452 500 20 489.255 20 476V44C20 30.7452 30.7452 20 44 20Z" stroke-width="3" stroke="white" stroke-opacity="0.14"/>
+<path id="Vector_2" d="M260 20V500" stroke-width="3" stroke="white" stroke-opacity="0.14"/>
+<path id="Vector_3" d="M340 260C340 304.183 304.183 340 260 340C215.817 340 180 304.183 180 260C180 215.817 215.817 180 260 180C304.183 180 340 215.817 340 260Z" stroke-width="3" stroke="white" stroke-opacity="0.14"/>
+<path id="Vector_4" d="M20 170H110V350H20V170Z" stroke-width="3" stroke="white" stroke-opacity="0.14"/>
+<path id="Vector_5" d="M410 170H500V350H410V170Z" stroke-width="3" stroke="white" stroke-opacity="0.14"/>
+</g>
+</svg>

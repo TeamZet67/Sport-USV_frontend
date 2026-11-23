@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="150" height="96" viewBox="0 0 150 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="SVG">
+<path id="Vector" d="M9 3H141C144.314 3 147 5.68629 147 9V87C147 90.3137 144.314 93 141 93H9C5.68629 93 3 90.3137 3 87V9C3 5.68629 5.68629 3 9 3Z" stroke-width="2.5" stroke="#15803D"/>
+<path id="Vector_2" d="M75 3V93" stroke-width="2.5" stroke="#15803D"/>
+<path id="Vector_3" d="M91 48C91 56.8366 83.8366 64 75 64C66.1634 64 59 56.8366 59 48C59 39.1634 66.1634 32 75 32C83.8366 32 91 39.1634 91 48Z" stroke-width="2.5" stroke="#15803D"/>
+<path id="Vector_4" d="M3 28H25V68H3V28Z" stroke-width="2.5" stroke="#15803D"/>
+<path id="Vector_5" d="M125 28H147V68H125V28Z" stroke-width="2.5" stroke="#15803D"/>
+</g>
+</svg>
