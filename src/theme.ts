@@ -30,6 +30,13 @@ export const COLORS = {
   dangerText: '#991B1B',
   dangerButtonText: '#B91C1C',
   dangerButtonBorder: '#FCA5A5',
+  sidebarBackground: '#0F172A',
+  sidebarHover: '#1E293B',
+  sidebarText: '#CBD5E1',
+  sidebarMuted: '#94A3B8',
+  sidebarCount: '#FDE68A',
+  pendingBorder: '#B45309',
+  occupancyBlocked: '#94A3B8',
   errorDot: '#DC2626',
   disabledBackground: '#F1F5F9',
   slotFreeBackground: '#F0FDF4',
@@ -155,6 +162,12 @@ export const theme = createTheme({
     },
     MuiCard: {
       styleOverrides: { root: { borderRadius: 16 } },
+    },
+    MuiDialog: {
+      styleOverrides: { paper: { borderRadius: 16 } },
+    },
+    MuiDialogActions: {
+      styleOverrides: { root: { padding: '0 24px 20px', gap: 8 } },
     },
   },
 });

@@ -18,7 +18,7 @@ import {
 } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
-import { homePathFor } from '../auth/authContext';
+import { catalogPathFor } from '../auth/authContext';
 import pendingClock from '../assets/icons/pending-clock.svg';
 import { FormField } from '../components/auth/FormField';
 import { BookingStepper } from '../components/booking/BookingStepper';
@@ -141,7 +141,7 @@ export function BookingConfirmPage() {
 
   const state = location.state as FacilityDetailsState | null;
   const catalogPath =
-    state?.from ?? (user ? homePathFor(user.role) : '/facilities');
+    state?.from ?? (user ? catalogPathFor(user.role) : '/facilities');
   const calendarPath = slotParam
     ? `/facilities/${facilityId}?week=${startOfWeek(
         slotParam.date,

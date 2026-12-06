@@ -19,7 +19,7 @@ import {
 } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
-import { homePathFor } from '../auth/authContext';
+import { catalogPathFor } from '../auth/authContext';
 import { FacilitySummaryCard } from '../components/calendar/FacilitySummaryCard';
 import type { ChosenSlot } from '../components/calendar/SelectedSlotCard';
 import {
@@ -268,7 +268,7 @@ export function FacilityDetailsPage() {
   const facility = facilityQuery.data;
   const state = location.state as FacilityDetailsState | null;
   const catalogPath =
-    state?.from ?? (user ? homePathFor(user.role) : '/facilities');
+    state?.from ?? (user ? catalogPathFor(user.role) : '/facilities');
   const isWeekFull =
     !week.isPending &&
     !week.isPlaceholderData &&

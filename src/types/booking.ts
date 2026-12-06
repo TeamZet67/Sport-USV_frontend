@@ -22,6 +22,7 @@ export interface Booking {
   id: number;
   userId: number;
   studentName: string;
+  studentEmail: string;
   facilityId: number;
   facilityName: string;
   bookingDate: string;
