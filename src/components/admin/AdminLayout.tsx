@@ -11,6 +11,7 @@ import calendarIcon from '../../assets/admin/nav-calendar.svg';
 import facilitiesIcon from '../../assets/admin/nav-facilities.svg';
 import logoutIcon from '../../assets/admin/nav-logout.svg';
 import requestsIcon from '../../assets/admin/nav-requests.svg';
+import statsIcon from '../../assets/admin/nav-stats.svg';
 import logoBall from '../../assets/brand/logo-ball.svg';
 import { useAuth } from '../../hooks/useAuth';
 import { useBookings } from '../../hooks/useBookings';
@@ -177,6 +178,12 @@ const Sidebar = ({ pendingCount, onNavigate }: SidebarProps) => {
           to="/admin/facilities"
           icon={facilitiesIcon}
           label="Facilități"
+          onNavigate={onNavigate}
+        />
+        <NavItem
+          to="/admin/stats"
+          icon={statsIcon}
+          label="Statistici"
           onNavigate={onNavigate}
         />
       </Stack>
