@@ -1,23 +1,21 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
+import ButtonBase from '@mui/material/ButtonBase';
+import Card from '@mui/material/Card';
 import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
+import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
-import { BookingStatusChip } from '../components/BookingStatusChip';
+import {
+  AdminPageHeader,
+  adminSelectSx,
+} from '../components/admin/AdminPageHeader';
+import { BookingRequestsTable } from '../components/admin/BookingRequestsTable';
 import { EditBookingDialog } from '../components/EditBookingDialog';
 import type { Notification } from '../components/NotificationSnackbar';
 import { NotificationSnackbar } from '../components/NotificationSnackbar';
@@ -27,49 +25,160 @@ import {
   useReviewBooking,
   useUpdateBooking,
 } from '../hooks/useBookings';
+import { useFacilities } from '../hooks/useFacilities';
+import { BOOKING_STATUS_COLORS, COLORS, HEADING_FONT } from '../theme';
 import type {
   Booking,
   BookingStatus,
   BookingStatusUpdate,
   BookingUpdate,
 } from '../types/booking';
-import { BOOKING_STATUS_LABELS, BOOKING_STATUSES } from '../types/booking';
-import { formatDate, formatInterval } from '../utils/date';
+import {
+  addDays,
+  formatShortWeekdayDate,
+  isIsoDate,
+  startOfWeek,
+  toIsoDate,
+} from '../utils/date';
 
-const ALL_STATUSES = 'ALL';
-const DEFAULT_STATUS: BookingStatus = 'PENDING';
+type Period = 'week' | 'nextWeek' | 'month' | 'upcoming' | 'all' | 'day';
 
-const parseStatus = (value: string | null): BookingStatus | undefined => {
-  if (value === ALL_STATUSES) {
-    return undefined;
-  }
-  return BOOKING_STATUSES.find((status) => status === value) ?? DEFAULT_STATUS;
+const PERIOD_LABELS: Readonly<Record<Exclude<Period, 'day'>, string>> = {
+  week: 'Săptămâna aceasta',
+  nextWeek: 'Săptămâna viitoare',
+  month: 'Luna aceasta',
+  upcoming: 'Toate viitoare',
+  all: 'Toate',
 };
 
+const PERIODS = Object.keys(PERIOD_LABELS) as Exclude<Period, 'day'>[];
+
+/** The statuses that have a stat card (cancelled ones are not shown). */
+const STAT_STATUSES: readonly BookingStatus[] = [
+  'PENDING',
+  'ACCEPTED',
+  'REJECTED',
+];
+
+const STAT_LABELS: Readonly<Record<string, string>> = {
+  PENDING: 'În așteptare',
+  ACCEPTED: 'Acceptate',
+  REJECTED: 'Respinse',
+};
+
+const ALL_FACILITIES = 'ALL';
+
+const rangeOf = (
+  period: Period,
+  day: string | null,
+): { from?: string; to?: string } => {
+  const today = toIsoDate();
+  const monday = startOfWeek(today);
+  switch (period) {
+    case 'day':
+      return { from: day ?? today, to: day ?? today };
+    case 'week':
+      return { from: monday, to: addDays(monday, 6) };
+    case 'nextWeek':
+      return { from: addDays(monday, 7), to: addDays(monday, 13) };
+    case 'month': {
+      const first = `${today.slice(0, 8)}01`;
+      const nextMonth = new Date(
+        Number(today.slice(0, 4)),
+        Number(today.slice(5, 7)),
+        1,
+      );
+      return { from: first, to: addDays(toIsoDate(nextMonth), -1) };
+    }
+    case 'upcoming':
+      return { from: today };
+    case 'all':
+      return {};
+  }
+};
+
+const byPriority = (a: Booking, b: Booking): number =>
+  Number(b.status === 'PENDING') - Number(a.status === 'PENDING') ||
+  `${a.bookingDate} ${a.startTime}`.localeCompare(
+    `${b.bookingDate} ${b.startTime}`,
+  );
+
+const StatSkeleton = () => (
+  <Skeleton variant="rounded" height={89} sx={{ borderRadius: '14px' }} />
+);
+
 /**
- * Administrator dashboard for booking requests: filter by status, accept
- * or reject pending requests and move active bookings.
+ * "Cereri de rezervare": booking requests for administrators, filtered by
+ * facility, period and status (all in the URL), with counts per status and
+ * the accept, reject and move actions.
  *
  * @return The rendered page.
  */
 export function AdminBookingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const statusFilter = parseStatus(searchParams.get('status'));
-  const bookingsQuery = useBookings({ status: statusFilter });
+  const dayParam = searchParams.get('date');
+  const day = dayParam && isIsoDate(dayParam) ? dayParam : null;
+  const periodParam = searchParams.get('period');
+  const period: Period = day
+    ? 'day'
+    : (PERIODS.find((item) => item === periodParam) ?? 'week');
+  const facilityParam = Number(searchParams.get('facility'));
+  const facilityId =
+    Number.isInteger(facilityParam) && facilityParam > 0
+      ? facilityParam
+      : undefined;
+  const statusFilter = STAT_STATUSES.find(
+    (status) => status === searchParams.get('status'),
+  );
+  const highlightId = Number(searchParams.get('highlight')) || undefined;
+
+  const facilitiesQuery = useFacilities();
+  const bookingsQuery = useBookings({ facilityId, ...rangeOf(period, day) });
   const reviewMutation = useReviewBooking();
+  const updateMutation = useUpdateBooking();
   const [bookingToReject, setBookingToReject] = useState<Booking | null>(null);
   const [rejectKey, setRejectKey] = useState(0);
-  const updateMutation = useUpdateBooking();
   const [bookingToEdit, setBookingToEdit] = useState<Booking | null>(null);
   const [editKey, setEditKey] = useState(0);
   const [notification, setNotification] = useState<Notification | null>(null);
 
+  const shown = useMemo(
+    () =>
+      (bookingsQuery.data ?? [])
+        .filter((booking) => booking.status !== 'CANCELLED')
+        .sort(byPriority),
+    [bookingsQuery.data],
+  );
+  const counts = useMemo(() => {
+    const result: Record<string, number> = {
+      PENDING: 0,
+      ACCEPTED: 0,
+      REJECTED: 0,
+    };
+    shown.forEach((booking) => {
+      result[booking.status] += 1;
+    });
+    return result;
+  }, [shown]);
+  const visible = statusFilter
+    ? shown.filter((booking) => booking.status === statusFilter)
+    : shown;
+
+  const updateParams = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value) {
+        next.set(key, value);
+      } else {
+        next.delete(key);
+      }
+    });
+    next.delete('highlight');
+    setSearchParams(next, { replace: true });
+  };
+
   const notify = (severity: Notification['severity'], message: string) => {
-    setNotification((current) => ({
-      id: (current?.id ?? 0) + 1,
-      severity,
-      message,
-    }));
+    setNotification({ id: Date.now(), severity, message });
   };
 
   const review = (
@@ -85,11 +194,6 @@ export function AdminBookingsPage() {
         onSettled: () => setBookingToReject(null),
       },
     );
-  };
-
-  const openRejectDialog = (booking: Booking) => {
-    setBookingToReject(booking);
-    setRejectKey((key) => key + 1);
   };
 
   const handleEditSubmit = (input: BookingUpdate) => {
@@ -110,152 +214,199 @@ export function AdminBookingsPage() {
     );
   };
 
-  const renderActions = (booking: Booking) => {
-    const isActive =
-      booking.status === 'PENDING' || booking.status === 'ACCEPTED';
-    if (!isActive) {
-      return null;
-    }
-    return (
-      <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-        <Button
-          size="small"
-          onClick={() => {
-            setBookingToEdit(booking);
-            setEditKey((key) => key + 1);
-          }}
-        >
-          Modifică
-        </Button>
-        {booking.status === 'PENDING' && (
-          <>
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
-              disabled={reviewMutation.isPending}
-              onClick={() =>
-                review(
-                  booking,
-                  { status: 'ACCEPTED' },
-                  `Cererea lui ${booking.studentName} a fost acceptată.`,
-                )
-              }
-            >
-              Acceptă
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              disabled={reviewMutation.isPending}
-              onClick={() => openRejectDialog(booking)}
-            >
-              Respinge
-            </Button>
-          </>
-        )}
-      </Stack>
-    );
-  };
+  const filters = (
+    <>
+      <TextField
+        select
+        value={facilityId ? String(facilityId) : ALL_FACILITIES}
+        onChange={(event) =>
+          updateParams({
+            facility:
+              event.target.value === ALL_FACILITIES ? null : event.target.value,
+          })
+        }
+        slotProps={{ htmlInput: { 'aria-label': 'Facilitate' } }}
+        sx={adminSelectSx}
+      >
+        <MenuItem value={ALL_FACILITIES}>Toate facilitățile</MenuItem>
+        {(facilitiesQuery.data ?? []).map((facility) => (
+          <MenuItem key={facility.id} value={String(facility.id)}>
+            {facility.name}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        select
+        value={period}
+        onChange={(event) =>
+          updateParams({
+            period: event.target.value === 'week' ? null : event.target.value,
+            date: null,
+          })
+        }
+        slotProps={{ htmlInput: { 'aria-label': 'Perioadă' } }}
+        sx={{ ...adminSelectSx, minWidth: 164 }}
+      >
+        {day && <MenuItem value="day">{formatShortWeekdayDate(day)}</MenuItem>}
+        {PERIODS.map((item) => (
+          <MenuItem key={item} value={item}>
+            {PERIOD_LABELS[item]}
+          </MenuItem>
+        ))}
+      </TextField>
+    </>
+  );
 
-  const renderContent = () => {
+  const renderStats = () => (
+    <Box
+      sx={{
+        mt: 2.5,
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
+        gap: '14px',
+      }}
+    >
+      {STAT_STATUSES.map((status) =>
+        bookingsQuery.isPending ? (
+          <StatSkeleton key={status} />
+        ) : (
+          <ButtonBase
+            key={status}
+            aria-pressed={statusFilter === status}
+            onClick={() =>
+              updateParams({ status: statusFilter === status ? null : status })
+            }
+            sx={{
+              display: 'block',
+              textAlign: 'left',
+              height: 89,
+              p: '18px',
+              borderRadius: '14px',
+              bgcolor: 'background.paper',
+              border: '1px solid',
+              borderColor:
+                statusFilter === status ? 'primary.main' : COLORS.border,
+              boxShadow:
+                statusFilter === status ? `0 0 0 1px ${COLORS.border}` : 'none',
+              fontFamily: 'inherit',
+              '&.Mui-focusVisible': {
+                outline: '2px solid',
+                outlineColor: 'primary.main',
+                outlineOffset: '2px',
+              },
+            }}
+          >
+            <Typography
+              component="span"
+              sx={{
+                display: 'block',
+                fontSize: 13,
+                lineHeight: '16px',
+                color: 'text.secondary',
+              }}
+            >
+              {STAT_LABELS[status]}
+            </Typography>
+            <Typography
+              component="span"
+              sx={{
+                display: 'block',
+                mt: '6px',
+                fontFamily: HEADING_FONT,
+                fontWeight: 700,
+                fontSize: 28,
+                lineHeight: '35px',
+                color: BOOKING_STATUS_COLORS[status].text,
+              }}
+            >
+              {counts[status]}
+            </Typography>
+          </ButtonBase>
+        ),
+      )}
+    </Box>
+  );
+
+  const renderTable = () => {
     if (bookingsQuery.isPending) {
       return (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-          <CircularProgress aria-label="Se încarcă cererile" />
-        </Box>
+        <Card variant="outlined" sx={{ p: 2.5 }} aria-busy>
+          {[0, 1, 2, 3, 4].map((index) => (
+            <Skeleton key={index} height={56} />
+          ))}
+        </Card>
       );
     }
     if (bookingsQuery.isError) {
       return (
-        <Alert severity="error">{getErrorMessage(bookingsQuery.error)}</Alert>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={() => bookingsQuery.refetch()}>
+              Reîncearcă
+            </Button>
+          }
+        >
+          {getErrorMessage(bookingsQuery.error)}
+        </Alert>
       );
     }
-    if (bookingsQuery.data.length === 0) {
+    if (visible.length === 0) {
       return (
-        <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
+        <Card variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary">
-            {statusFilter === 'PENDING'
-              ? 'Nu există cereri în așteptare.'
-              : 'Nu există rezervări.'}
+            Nicio cerere pentru filtrele alese.
           </Typography>
-        </Paper>
+          <Button
+            onClick={() => setSearchParams({}, { replace: true })}
+            sx={{ mt: 1.5 }}
+          >
+            Resetează filtrele
+          </Button>
+        </Card>
       );
     }
     return (
-      <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="Cereri de rezervare" sx={{ minWidth: 720 }}>
-          <TableHead>
-            <TableRow>
-              <TableCell>Student</TableCell>
-              <TableCell>Facilitate</TableCell>
-              <TableCell>Data</TableCell>
-              <TableCell>Interval</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell align="right">Acțiuni</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {bookingsQuery.data.map((booking) => (
-              <TableRow key={booking.id} hover>
-                <TableCell>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {booking.studentName}
-                  </Typography>
-                  {booking.notes && (
-                    <Typography variant="caption" color="text.secondary">
-                      {booking.notes}
-                    </Typography>
-                  )}
-                </TableCell>
-                <TableCell>{booking.facilityName}</TableCell>
-                <TableCell>{formatDate(booking.bookingDate)}</TableCell>
-                <TableCell>
-                  {formatInterval(booking.startTime, booking.endTime)}
-                </TableCell>
-                <TableCell>
-                  <BookingStatusChip status={booking.status} />
-                </TableCell>
-                <TableCell align="right">{renderActions(booking)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <BookingRequestsTable
+        bookings={visible}
+        highlightId={highlightId}
+        acceptingId={
+          reviewMutation.isPending &&
+          reviewMutation.variables.input.status === 'ACCEPTED'
+            ? reviewMutation.variables.id
+            : undefined
+        }
+        isReviewing={reviewMutation.isPending}
+        onAccept={(booking) =>
+          review(
+            booking,
+            { status: 'ACCEPTED' },
+            `Cererea lui ${booking.studentName} a fost acceptată.`,
+          )
+        }
+        onReject={(booking) => {
+          setBookingToReject(booking);
+          setRejectKey((key) => key + 1);
+        }}
+        onEdit={(booking) => {
+          updateMutation.reset();
+          setBookingToEdit(booking);
+          setEditKey((key) => key + 1);
+        }}
+      />
     );
   };
 
   return (
-    <Stack spacing={3}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{
-          justifyContent: 'space-between',
-          alignItems: { xs: 'stretch', sm: 'center' },
-        }}
-      >
-        <Typography variant="h5" component="h1">
-          Cereri de rezervare
-        </Typography>
-        <TextField
-          select
-          size="small"
-          label="Status"
-          value={statusFilter ?? ALL_STATUSES}
-          onChange={(event) => setSearchParams({ status: event.target.value })}
-          sx={{ minWidth: { sm: 220 } }}
-        >
-          <MenuItem value={ALL_STATUSES}>Toate</MenuItem>
-          {BOOKING_STATUSES.map((status) => (
-            <MenuItem key={status} value={status}>
-              {BOOKING_STATUS_LABELS[status]}
-            </MenuItem>
-          ))}
-        </TextField>
-      </Stack>
-      {renderContent()}
+    <Box>
+      <AdminPageHeader
+        title="Cereri de rezervare"
+        subtitle="Acceptă, respinge sau modifică cererile trimise de studenți."
+        actions={filters}
+      />
+      {renderStats()}
+      <Box sx={{ mt: 2.5 }}>{renderTable()}</Box>
+
       <RejectBookingDialog
         key={`reject-${rejectKey}`}
         open={bookingToReject !== null}
@@ -282,6 +433,6 @@ export function AdminBookingsPage() {
         notification={notification}
         onClose={() => setNotification(null)}
       />
-    </Stack>
+    </Box>
   );
 }

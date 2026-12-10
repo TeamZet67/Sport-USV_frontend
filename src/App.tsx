@@ -14,12 +14,15 @@ import {
 
 import logoBall from './assets/brand/logo-ball.svg';
 import { homePathFor } from './auth/authContext';
+import { AdminLayout } from './components/admin/AdminLayout';
 import { AuthGuard } from './components/AuthGuard';
 import { NotificationsMenu } from './components/NotificationsMenu';
 import { UserMenu } from './components/UserMenu';
 import { useAuth } from './hooks/useAuth';
 import { AdminBookingsPage } from './pages/AdminBookingsPage';
+import { AdminCalendarPage } from './pages/AdminCalendarPage';
 import { AuthPage } from './pages/AuthPage';
+import { BookingConfirmPage } from './pages/BookingConfirmPage';
 import { FacilitiesPage } from './pages/FacilitiesPage';
 import { FacilityDetailsPage } from './pages/FacilityDetailsPage';
 import { HomePage } from './pages/HomePage';
@@ -83,9 +86,17 @@ function Brand() {
   );
 }
 
-/** Page layout with the application bar and the routed content. */
+/**
+ * Page layout with the application bar and the routed content. Admins get
+ * the sidebar layout instead.
+ *
+ * @return The rendered layout.
+ */
 export function AppLayout() {
   const { isAdmin } = useAuth();
+  if (isAdmin) {
+    return <AdminLayout />;
+  }
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       <AppBar
@@ -115,25 +126,9 @@ export function AppLayout() {
             <Button component={NavLink} to="/facilities" end sx={navButtonSx}>
               Facilități
             </Button>
-            {!isAdmin && (
-              <Button component={NavLink} to="/bookings" sx={navButtonSx}>
-                Rezervările mele
-              </Button>
-            )}
-            {isAdmin && (
-              <Button
-                component={NavLink}
-                to="/admin/facilities"
-                sx={navButtonSx}
-              >
-                Administrare
-              </Button>
-            )}
-            {isAdmin && (
-              <Button component={NavLink} to="/admin/bookings" sx={navButtonSx}>
-                Cereri
-              </Button>
-            )}
+            <Button component={NavLink} to="/bookings" sx={navButtonSx}>
+              Rezervările mele
+            </Button>
           </Stack>
           <Stack direction="row" spacing={1.75} sx={{ alignItems: 'center' }}>
             <NotificationsMenu />
@@ -179,11 +174,16 @@ export function App() {
             path="facilities/:facilityId"
             element={<FacilityDetailsPage />}
           />
+          <Route
+            path="facilities/:facilityId/confirm"
+            element={<BookingConfirmPage />}
+          />
           <Route path="bookings" element={<MyBookingsPage />} />
           <Route path="admin" element={<AuthGuard role="ADMIN" />}>
-            <Route index element={<Navigate to="facilities" replace />} />
+            <Route index element={<Navigate to="bookings" replace />} />
             <Route path="facilities" element={<FacilitiesPage canManage />} />
             <Route path="bookings" element={<AdminBookingsPage />} />
+            <Route path="calendar" element={<AdminCalendarPage />} />
           </Route>
           <Route path="*" element={<HomeRedirect />} />
         </Route>

@@ -18,3 +18,7 @@ dist/
 !.vscode/extensions.json
 .idea/
 .DS_Store
+
+# Cypress
+cypress/screenshots/
+cypress/videos/

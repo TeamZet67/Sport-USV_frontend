@@ -4,7 +4,7 @@ import Card from '@mui/material/Card';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import arrowRight from '../../assets/icons/arrow-right.svg';
 import fieldIllustration from '../../assets/facilities/field-illustration.svg';
@@ -88,6 +88,7 @@ export function FacilityCard({
   availability,
   isAvailabilityLoading,
 }: FacilityCardProps) {
+  const routerLocation = useLocation();
   const slots = availability?.slots ?? [];
   const isClosedToday = availability !== undefined && slots.length === 0;
   const freeCount = slots.filter((slot) => slot.available).length;
@@ -203,6 +204,9 @@ export function FacilityCard({
           <Button
             component={Link}
             to={`/facilities/${facility.id}`}
+            state={{
+              from: `${routerLocation.pathname}${routerLocation.search}`,
+            }}
             variant="contained"
             fullWidth
             aria-label={`Vezi disponibilitatea pentru ${facility.name}`}

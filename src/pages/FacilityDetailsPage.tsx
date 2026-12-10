@@ -1,53 +1,222 @@
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
-import Paper from '@mui/material/Paper';
+import Card from '@mui/material/Card';
+import Link from '@mui/material/Link';
+import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
+import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Link as RouterLink,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
-import { BookingSummaryDialog } from '../components/BookingSummaryDialog';
+import { catalogPathFor } from '../auth/authContext';
+import { FacilitySummaryCard } from '../components/calendar/FacilitySummaryCard';
+import type { ChosenSlot } from '../components/calendar/SelectedSlotCard';
+import {
+  SelectedSlotBar,
+  SelectedSlotCard,
+} from '../components/calendar/SelectedSlotCard';
+import type {
+  CalendarDay,
+  SlotSelection,
+} from '../components/calendar/WeekCalendar';
+import {
+  CalendarLegend,
+  WeekCalendar,
+  WeekNavigation,
+} from '../components/calendar/WeekCalendar';
 import type { Notification } from '../components/NotificationSnackbar';
 import { NotificationSnackbar } from '../components/NotificationSnackbar';
 import { ScheduleFormDialog } from '../components/ScheduleFormDialog';
-import { SlotPicker } from '../components/SlotPicker';
 import { useAuth } from '../hooks/useAuth';
-import { useCreateBooking } from '../hooks/useBookings';
 import { useFacility } from '../hooks/useFacilities';
-import { useReplaceSchedules, useSchedules } from '../hooks/useSchedules';
-import { FACILITY_TYPE_LABELS } from '../types/facility';
-import type { ScheduleInput, TimeSlot } from '../types/schedule';
-import { DAY_LABELS } from '../types/schedule';
-import { toIsoDate } from '../utils/date';
+import {
+  useReplaceSchedules,
+  useSchedules,
+  useWeekAvailability,
+} from '../hooks/useSchedules';
+import { COLORS } from '../theme';
+import type { Schedule, ScheduleInput } from '../types/schedule';
+import {
+  addDays,
+  formatSlotParam,
+  formatSpacedInterval,
+  isIsoDate,
+  parseSlotParam,
+  startOfWeek,
+  toIsoDate,
+  weekdayIndex,
+} from '../utils/date';
+
+/** Router state passed by the links that open this page. */
+export interface FacilityDetailsState {
+  /** Path and query of the catalog the user came from. */
+  from?: string;
+}
+
+const parseWeek = (value: string | null, currentMonday: string): string => {
+  if (!value || !isIsoDate(value)) {
+    return currentMonday;
+  }
+  const monday = startOfWeek(value);
+  return monday < currentMonday ? currentMonday : monday;
+};
+
+const hoursOn = (
+  schedules: Schedule[] | undefined,
+  date: string,
+): string | null | undefined => {
+  if (!schedules) {
+    return undefined;
+  }
+  const schedule = schedules.find(
+    (item) => item.dayOfWeek === weekdayIndex(date) + 1,
+  );
+  return schedule
+    ? formatSpacedInterval(schedule.openTime, schedule.closeTime)
+    : null;
+};
+
+const mainCardSx = { p: { xs: 2, sm: '22px' } } as const;
+
+const twoColumnsSx = {
+  display: 'grid',
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 280px' },
+  gap: 3,
+  alignItems: 'start',
+} as const;
+
+const PageSkeleton = () => (
+  <Box aria-busy>
+    <Skeleton width={180} sx={{ mb: '18px' }} />
+    <Box sx={twoColumnsSx}>
+      <Skeleton variant="rounded" height={560} sx={{ borderRadius: '16px' }} />
+      <Stack spacing={2}>
+        <Skeleton
+          variant="rounded"
+          height={210}
+          sx={{ borderRadius: '16px' }}
+        />
+        <Skeleton
+          variant="rounded"
+          height={160}
+          sx={{ borderRadius: '16px' }}
+        />
+      </Stack>
+    </Box>
+  </Box>
+);
 
 /**
- * Facility details: description, weekly schedule and the availability
- * calendar for choosing a slot.
+ * "Alege intervalul": a week calendar of a facility's slots with the
+ * facility card and the selected interval beside it. The week and the
+ * selected slot live in the URL (`?week=` and `?slot=`).
  *
  * @return The rendered page.
  */
 export function FacilityDetailsPage() {
   const facilityId = Number(useParams().facilityId);
+  const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const theme = useTheme();
+  const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
+  const { user, isAdmin } = useAuth();
+
+  const today = toIsoDate();
+  const currentMonday = startOfWeek(today);
+  const monday = parseWeek(searchParams.get('week'), currentMonday);
+  const requestedSlot = parseSlotParam(searchParams.get('slot'));
+  const [previousMonday, setPreviousMonday] = useState<string | null>(null);
+
   const facilityQuery = useFacility(facilityId);
   const schedulesQuery = useSchedules(facilityId);
-  const [date, setDate] = useState(toIsoDate());
-  const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
-  const [summaryKey, setSummaryKey] = useState(0);
-  const createMutation = useCreateBooking();
-  const [notification, setNotification] = useState<Notification | null>(null);
-  const { isAdmin } = useAuth();
+  const isActive = facilityQuery.data?.isActive ?? false;
+  const week = useWeekAvailability(
+    facilityId,
+    monday,
+    previousMonday,
+    isActive,
+  );
+
   const scheduleMutation = useReplaceSchedules(facilityId);
   const [scheduleDialog, setScheduleDialog] = useState({
     open: false,
     key: 0,
   });
+  const [notification, setNotification] = useState<Notification | null>(null);
+
+  const days: CalendarDay[] = week.dates.map((date, index) => {
+    const availability = week.days[index];
+    return {
+      date: availability?.date ?? date,
+      slots: availability?.slots,
+    };
+  });
+
+  // A slot from the URL counts only when it is free in the loaded week.
+  const chosen: ChosenSlot | null = (() => {
+    if (!requestedSlot || week.isPending || week.isPlaceholderData) {
+      return null;
+    }
+    const day = days.find((item) => item.date === requestedSlot.date);
+    const slot = day?.slots?.find(
+      (item) =>
+        item.startTime.slice(0, 5) === requestedSlot.startTime &&
+        item.available,
+    );
+    return slot ? { date: requestedSlot.date, slot } : null;
+  })();
+  const selection: SlotSelection | null = chosen
+    ? { date: chosen.date, startTime: requestedSlot?.startTime ?? '' }
+    : null;
+
+  const updateParams = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value) {
+        next.set(key, value);
+      } else {
+        next.delete(key);
+      }
+    });
+    setSearchParams(next, { replace: true, state: location.state });
+  };
+
+  const goToWeek = (target: string) => {
+    setPreviousMonday(monday);
+    updateParams({
+      week: target === currentMonday ? null : target,
+      slot: null,
+    });
+  };
+
+  const handleSelect = (next: SlotSelection | null) => {
+    updateParams({ slot: next ? formatSlotParam(next) : null });
+  };
+
+  const continueToConfirm = () => {
+    if (!chosen) {
+      return;
+    }
+    const slot = formatSlotParam({
+      date: chosen.date,
+      startTime: chosen.slot.startTime,
+    });
+    navigate(`/facilities/${facilityId}/confirm?slot=${slot}`, {
+      state: location.state,
+    });
+  };
 
   const closeScheduleDialog = () => {
     setScheduleDialog((current) => ({ ...current, open: false }));
@@ -73,163 +242,200 @@ export function FacilityDetailsPage() {
     });
   };
 
-  const handleDateChange = (value: string) => {
-    setDate(value);
-    setSelectedSlot(null);
-  };
-
-  const handleSelect = (slot: TimeSlot) => {
-    createMutation.reset();
-    setSelectedSlot(slot);
-    setSummaryKey((key) => key + 1);
-  };
-
-  const handleConfirm = (notes: string) => {
-    if (!selectedSlot) {
-      return;
-    }
-    createMutation.mutate(
-      {
-        facilityId,
-        bookingDate: date,
-        startTime: selectedSlot.startTime,
-        endTime: selectedSlot.endTime,
-        notes: notes || null,
-      },
-      {
-        onSuccess: () => {
-          setNotification({
-            id: Date.now(),
-            severity: 'success',
-            message: 'Cererea a fost trimisă. O găsiți în „Rezervările mele”.',
-          });
-        },
-        onError: (error) => {
-          setNotification({
-            id: Date.now(),
-            severity: 'error',
-            message: getErrorMessage(error),
-          });
-        },
-        onSettled: () => setSelectedSlot(null),
-      },
-    );
+  const openScheduleDialog = () => {
+    scheduleMutation.reset();
+    setScheduleDialog((current) => ({ open: true, key: current.key + 1 }));
   };
 
   if (facilityQuery.isPending) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-        <CircularProgress aria-label="Se încarcă facilitatea" />
-      </Box>
-    );
+    return <PageSkeleton />;
   }
   if (facilityQuery.isError) {
     return (
-      <Alert severity="error">{getErrorMessage(facilityQuery.error)}</Alert>
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" onClick={() => facilityQuery.refetch()}>
+            Reîncearcă
+          </Button>
+        }
+      >
+        {getErrorMessage(facilityQuery.error)}
+      </Alert>
     );
   }
 
   const facility = facilityQuery.data;
+  const state = location.state as FacilityDetailsState | null;
+  const catalogPath =
+    state?.from ?? (user ? catalogPathFor(user.role) : '/facilities');
+  const isWeekFull =
+    !week.isPending &&
+    !week.isPlaceholderData &&
+    !week.isError &&
+    days.every((day) => !day.slots?.some((slot) => slot.available));
 
-  return (
-    <Stack spacing={3}>
-      <Box>
-        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
-          Înapoi
-        </Button>
-      </Box>
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ justifyContent: 'space-between', alignItems: 'start' }}
-        >
-          <Typography variant="h5" component="h1">
-            {facility.name}
-          </Typography>
-          {!facility.isActive && <Chip label="Inactiv" variant="outlined" />}
-        </Stack>
-        <Typography color="text.secondary">
-          {FACILITY_TYPE_LABELS[facility.type]}
-          {facility.location && ` · ${facility.location}`}
-        </Typography>
-        {facility.description && (
-          <Typography sx={{ mt: 1 }}>{facility.description}</Typography>
-        )}
-        <Typography variant="body2" sx={{ mt: 1 }}>
-          Capacitate: {facility.capacity} · Durată slot:{' '}
-          {facility.slotDurationMinutes} min
-        </Typography>
-      </Paper>
+  const facilityCard = (
+    <FacilitySummaryCard
+      facility={facility}
+      hours={hoursOn(schedulesQuery.data, chosen?.date ?? today)}
+      compact={isNarrow}
+      onEditSchedule={
+        isAdmin && schedulesQuery.isSuccess ? openScheduleDialog : undefined
+      }
+    />
+  );
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-        <Stack
-          direction="row"
-          sx={{
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            mb: 1,
-          }}
-        >
-          <Typography variant="h6" component="h2">
-            Program
-          </Typography>
-          {isAdmin && schedulesQuery.isSuccess && (
-            <Button
-              startIcon={<EditOutlinedIcon />}
-              onClick={() => {
-                scheduleMutation.reset();
-                setScheduleDialog((current) => ({
-                  open: true,
-                  key: current.key + 1,
-                }));
-              }}
-            >
-              Editează programul
-            </Button>
-          )}
-        </Stack>
-        {schedulesQuery.isSuccess && schedulesQuery.data.length === 0 && (
+  const renderCalendarBody = () => {
+    if (!facility.isActive) {
+      return (
+        <Box sx={{ py: 6, textAlign: 'center' }}>
           <Typography color="text.secondary">
-            Programul nu a fost stabilit.
+            Facilitatea este închisă momentan (mentenanță).
           </Typography>
-        )}
-        <Stack spacing={0.5}>
-          {schedulesQuery.data?.map((schedule) => (
-            <Typography key={schedule.id} variant="body2">
-              <Box component="span" sx={{ display: 'inline-block', width: 90 }}>
-                {DAY_LABELS[schedule.dayOfWeek]}
-              </Box>
-              {schedule.openTime}–{schedule.closeTime}
+          <Button component={RouterLink} to={catalogPath} sx={{ mt: 1.5 }}>
+            Înapoi la facilități
+          </Button>
+        </Box>
+      );
+    }
+    if (week.isError) {
+      return (
+        <Alert
+          severity="error"
+          sx={{ mt: 2 }}
+          action={
+            <Button color="inherit" onClick={week.refetch}>
+              Reîncearcă
+            </Button>
+          }
+        >
+          {getErrorMessage(week.error)}
+        </Alert>
+      );
+    }
+    return (
+      <>
+        <Box sx={{ mt: 2 }}>
+          <CalendarLegend />
+        </Box>
+        {isWeekFull && (
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1}
+            sx={{
+              mt: 2,
+              px: 2,
+              py: 1.25,
+              borderRadius: '10px',
+              bgcolor: COLORS.navActive,
+              alignItems: { sm: 'center' },
+              justifyContent: 'space-between',
+            }}
+          >
+            <Typography sx={{ fontSize: 13, color: COLORS.textMuted }}>
+              Nu mai sunt intervale libere în această săptămână.
             </Typography>
-          ))}
-        </Stack>
-      </Paper>
-
-      {facility.isActive && (
-        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-          <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
-            Disponibilitate
-          </Typography>
-          <SlotPicker
-            facilityId={facility.id}
-            date={date}
-            onDateChange={handleDateChange}
-            selectedStart={selectedSlot?.startTime}
+            <Button
+              size="small"
+              onClick={() => goToWeek(addDays(monday, 7))}
+              sx={{ alignSelf: { xs: 'start', sm: 'auto' } }}
+            >
+              Săptămâna următoare →
+            </Button>
+          </Stack>
+        )}
+        <Box sx={{ mt: 2 }}>
+          <WeekCalendar
+            key={monday}
+            days={days}
+            selected={selection}
+            today={today}
+            disabled={week.isPlaceholderData}
             onSelect={handleSelect}
           />
-        </Paper>
+        </Box>
+      </>
+    );
+  };
+
+  return (
+    <Box sx={{ pb: isNarrow && chosen ? 10 : 0 }}>
+      <Breadcrumbs
+        separator="›"
+        aria-label="Navigare"
+        sx={{
+          mb: '18px',
+          fontSize: 13,
+          '& .MuiBreadcrumbs-separator': { mx: '7px', color: 'text.secondary' },
+        }}
+      >
+        <Link
+          component={RouterLink}
+          to={catalogPath}
+          underline="hover"
+          sx={{ fontWeight: 500, fontSize: 13 }}
+        >
+          Facilități
+        </Link>
+        <Typography
+          aria-current="page"
+          sx={{ fontSize: 13, color: 'text.secondary' }}
+        >
+          {facility.name}
+        </Typography>
+      </Breadcrumbs>
+
+      <Box sx={twoColumnsSx}>
+        {isNarrow && facilityCard}
+        <Card component="section" variant="outlined" sx={mainCardSx}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            sx={{
+              justifyContent: 'space-between',
+              alignItems: { xs: 'start', sm: 'center' },
+            }}
+          >
+            <Typography
+              variant="h1"
+              sx={{ fontSize: 24, lineHeight: '30px', letterSpacing: 0 }}
+            >
+              Alege intervalul
+            </Typography>
+            {facility.isActive && (
+              <WeekNavigation
+                monday={monday}
+                canGoBack={monday > currentMonday}
+                onPrevious={() => goToWeek(addDays(monday, -7))}
+                onNext={() => goToWeek(addDays(monday, 7))}
+              />
+            )}
+          </Stack>
+          {renderCalendarBody()}
+        </Card>
+
+        {!isNarrow && (
+          <Stack
+            component="aside"
+            spacing={2}
+            sx={{ position: 'sticky', top: 96 }}
+          >
+            {facilityCard}
+            {facility.isActive && (
+              <SelectedSlotCard
+                chosen={chosen}
+                onContinue={continueToConfirm}
+              />
+            )}
+          </Stack>
+        )}
+      </Box>
+
+      {isNarrow && chosen && (
+        <SelectedSlotBar chosen={chosen} onContinue={continueToConfirm} />
       )}
-      <BookingSummaryDialog
-        key={`summary-${summaryKey}`}
-        open={selectedSlot !== null}
-        facilityName={facility.name}
-        date={date}
-        slot={selectedSlot}
-        isSubmitting={createMutation.isPending}
-        onCancel={() => setSelectedSlot(null)}
-        onConfirm={handleConfirm}
-      />
+
       <ScheduleFormDialog
         key={`schedule-${scheduleDialog.key}`}
         open={scheduleDialog.open}
@@ -242,6 +448,6 @@ export function FacilityDetailsPage() {
         notification={notification}
         onClose={() => setNotification(null)}
       />
-    </Stack>
+    </Box>
   );
 }

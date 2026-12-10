@@ -33,6 +33,17 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
  * @return The home path for that role.
  */
 export function homePathFor(role: UserRole): string {
+  return role === 'ADMIN' ? '/admin/bookings' : '/facilities';
+}
+
+/**
+ * Returns the facility catalog of a role: the student catalog or the
+ * administrators' facility management page.
+ *
+ * @param role The user's role.
+ * @return The catalog path for that role.
+ */
+export function catalogPathFor(role: UserRole): string {
   return role === 'ADMIN' ? '/admin/facilities' : '/facilities';
 }
 

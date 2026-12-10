@@ -37,12 +37,17 @@ const refreshAfterChange = (queryClient: QueryClient) => {
  * Loads the bookings visible to the current user.
  *
  * @param filters Optional status and facility filters.
+ * @param refetchInterval Reloads the list this often (ms) while visible.
  * @return The TanStack Query result with the bookings.
  */
-export function useBookings(filters: BookingFilters = {}) {
+export function useBookings(
+  filters: BookingFilters = {},
+  refetchInterval?: number,
+) {
   return useQuery({
     queryKey: bookingKeys.list(filters),
     queryFn: () => getBookings(filters),
+    refetchInterval,
   });
 }
 

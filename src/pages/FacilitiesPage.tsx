@@ -9,7 +9,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { getErrorMessage } from '../api/httpClient';
 import { DeleteFacilityDialog } from '../components/DeleteFacilityDialog';
@@ -55,6 +55,7 @@ export function FacilitiesPage({ canManage }: FacilitiesPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const typeFilter = parseType(searchParams.get('type'));
   const navigate = useNavigate();
+  const location = useLocation();
   const facilitiesQuery = useFacilities({
     type: typeFilter,
     active: canManage ? undefined : true,
@@ -190,7 +191,11 @@ export function FacilitiesPage({ canManage }: FacilitiesPageProps) {
     return (
       <FacilityList
         facilities={facilitiesQuery.data}
-        onOpen={(facility) => navigate(`/facilities/${facility.id}`)}
+        onOpen={(facility) =>
+          navigate(`/facilities/${facility.id}`, {
+            state: { from: `${location.pathname}${location.search}` },
+          })
+        }
         onEdit={canManage ? openFormDialog : undefined}
         onDelete={canManage ? openDeleteDialog : undefined}
       />

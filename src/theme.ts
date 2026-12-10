@@ -1,5 +1,6 @@
 import { createTheme } from '@mui/material/styles';
 
+import type { BookingStatus } from './types/booking';
 import type { FacilityType } from './types/facility';
 
 /** Primary brand colour of the application. */
@@ -21,8 +22,27 @@ export const COLORS = {
   successBackground: '#DCFCE7',
   warningText: '#92400E',
   warningBackground: '#FEF3C7',
+  warningTextStrong: '#78350F',
+  successTextStrong: '#166534',
+  modifiedBackground: '#EDE9FE',
+  modifiedText: '#5B21B6',
+  dangerBackground: '#FEE2E2',
+  dangerText: '#991B1B',
+  dangerButtonText: '#B91C1C',
+  dangerButtonBorder: '#FCA5A5',
+  sidebarBackground: '#0F172A',
+  sidebarHover: '#1E293B',
+  sidebarText: '#CBD5E1',
+  sidebarMuted: '#94A3B8',
+  sidebarCount: '#FDE68A',
+  pendingBorder: '#B45309',
+  occupancyBlocked: '#94A3B8',
   errorDot: '#DC2626',
   disabledBackground: '#F1F5F9',
+  slotFreeBackground: '#F0FDF4',
+  slotFreeBorder: '#BBF7D0',
+  slotFreeHover: '#DCFCE7',
+  legendFreeBorder: '#86EFAC',
 } as const;
 
 /** Background tint used for each facility type (cards, list tiles). */
@@ -30,6 +50,34 @@ export const FACILITY_TYPE_COLORS: Readonly<Record<FacilityType, string>> = {
   SPORTS_FIELD: COLORS.successBackground,
   POOL: COLORS.primaryLight,
   GYM: COLORS.warningBackground,
+};
+
+/** Background and text colour of a status pill or date tile. */
+export interface StatusColors {
+  background: string;
+  text: string;
+}
+
+/** Colours of each booking status (pills and date tiles). */
+export const BOOKING_STATUS_COLORS: Readonly<
+  Record<BookingStatus, StatusColors>
+> = {
+  PENDING: { background: COLORS.warningBackground, text: COLORS.warningText },
+  ACCEPTED: {
+    background: COLORS.successBackground,
+    text: COLORS.successTextStrong,
+  },
+  REJECTED: { background: COLORS.dangerBackground, text: COLORS.dangerText },
+  CANCELLED: {
+    background: COLORS.disabledBackground,
+    text: COLORS.textSecondary,
+  },
+};
+
+/** Colours of a booking that an administrator moved ("Modificată"). */
+export const MODIFIED_STATUS_COLORS: StatusColors = {
+  background: COLORS.modifiedBackground,
+  text: COLORS.modifiedText,
 };
 
 /** Width of the custom scrollbar, in pixels. */
@@ -114,6 +162,12 @@ export const theme = createTheme({
     },
     MuiCard: {
       styleOverrides: { root: { borderRadius: 16 } },
+    },
+    MuiDialog: {
+      styleOverrides: { paper: { borderRadius: 16 } },
+    },
+    MuiDialogActions: {
+      styleOverrides: { root: { padding: '0 24px 20px', gap: 8 } },
     },
   },
 });
