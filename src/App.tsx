@@ -21,6 +21,7 @@ import { UserMenu } from './components/UserMenu';
 import { useAuth } from './hooks/useAuth';
 import { AdminBookingsPage } from './pages/AdminBookingsPage';
 import { AdminCalendarPage } from './pages/AdminCalendarPage';
+import { AdminStatsPage } from './pages/AdminStatsPage';
 import { AuthPage } from './pages/AuthPage';
 import { BookingConfirmPage } from './pages/BookingConfirmPage';
 import { FacilitiesPage } from './pages/FacilitiesPage';
@@ -184,6 +185,7 @@ export function App() {
             <Route path="facilities" element={<FacilitiesPage canManage />} />
             <Route path="bookings" element={<AdminBookingsPage />} />
             <Route path="calendar" element={<AdminCalendarPage />} />
+            <Route path="stats" element={<AdminStatsPage />} />
           </Route>
           <Route path="*" element={<HomeRedirect />} />
         </Route>
